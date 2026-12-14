@@ -1,0 +1,72 @@
+id: seo-geo-loop
+kicker: 搜索工程 · 证据闭环
+title: SEO 到 GEO 证据驱动闭环
+subtitle: 由人工编辑评审把关的可观测搜索增长系统
+locale: zh-CN
+theme: high-contrast
+roof:
+  label: 设计目标
+  goal: 将搜索展现与 AI 引用信号转化为可验证的站点改进，同时杜绝追逐虚荣流量
+leftRail:
+  id: external-signals
+  title: 观测信号源
+  subtitle: 基于事实的遥测输入
+  items:
+    - Search Console 查询报表
+    - 抓取与索引状态日志
+    - AI 引擎引用来源快照
+    - 站内零结果搜索记录
+layers:
+  - id: collection
+    title: 信号采集与归一化层
+    subtitle: 在本地沉淀查询与索引观测数据
+    modules:
+      - id: gsc-ingest
+        title: 搜索信号采集
+        items: [展现次数, 点击率变化, 语种拆分]
+      - id: content-inventory
+        title: 内容资产清单
+        items: [规范 URL, 核心查询词, 标签映射]
+  - id: triage
+    title: 缺口与互噬分诊层
+    subtitle: 动笔改写前先诊断真实读者需求
+    modules:
+      - id: intent-match
+        title: 意图匹配分析
+        accent: true
+        items: [未覆盖查询, 薄弱段落, 语种错配]
+      - id: overlap-audit
+        title: 同类互噬检查
+        items: [重复目标词, 内链缺口, 标题字宽预算]
+  - id: editorial
+    title: 编辑判断与双语对齐层
+    subtitle: 遵循严格证据规则的人工内容修订
+    modules:
+      - id: prose-revision
+        title: 证据支撑修订
+        items: [回应真实需求, 核验事实, 剔除空话]
+      - id: bilingual-sync
+        title: 双语结构同步
+        items: [中英结构对齐, 信达雅审校, 本地化查询]
+  - id: verification
+    title: 静态构建与质量门禁层
+    subtitle: 发布上线前的自动化校验关卡
+    modules:
+      - id: static-gates
+        title: 内容与链接审计
+        items: [Schema 校验, 60 列标题门禁, 死链扫描]
+      - id: post-deploy
+        title: 线上源站核验
+        items: [响应头校验, 缓存规则, 浏览器冒烟]
+rightRail:
+  id: editorial-bounds
+  title: 编辑护栏
+  subtitle: 自动化脚本的明确边界
+  items:
+    - 脚本永不自动发布文章
+    - 零虚构搜索量与伪数据
+    - 搜索标题严格不超过 60 列
+    - 拒绝脱离专业域的热点
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 信号报告仅作为诊断证据辅助人工编辑决策；自动化脚本绝不生成未经审校的正文，也不得擅自将草稿切换为发布状态。

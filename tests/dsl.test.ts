@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareSpecs, parseHouseSpec, validateHouseSemantics } from '../src/index.ts';
-import { getBuiltinExample } from '../src/examples/catalog.ts';
+import { BUILTIN_EXAMPLES, getBuiltinExample } from '../src/examples/catalog.ts';
 
 test('parses YAML and equivalent JSON identically', () => {
   const example = getBuiltinExample('comment-101')!;
@@ -106,15 +106,22 @@ bottomBar:
   assert.equal(moduleRangeErrors.length, 2);
 });
 
-test('bilingual parity check passes for paired examples and catches mismatched module IDs', () => {
+test('bilingual parity check passes for all 5 paired examples and catches mismatched module IDs', () => {
+  assert.equal(BUILTIN_EXAMPLES.length, 5);
+  for (const ex of BUILTIN_EXAMPLES) {
+    const enSpec = parseHouseSpec(ex.yaml).spec!;
+    const zhSpec = parseHouseSpec(ex.zhYaml).spec!;
+    const parity = compareSpecs(zhSpec, enSpec);
+    assert.equal(
+      parity.equal,
+      true,
+      `Expected 100% parity for ${ex.id}, got: ${JSON.stringify(parity.diagnostics)}`,
+    );
+  }
+
   const commerce = getBuiltinExample('multi-domain-commerce')!;
   const enSpec = parseHouseSpec(commerce.yaml).spec!;
-  const zhSpec = parseHouseSpec(commerce.zhYaml!).spec!;
-
-  const parity = compareSpecs(zhSpec, enSpec);
-  assert.equal(parity.equal, true);
-  assert.equal(parity.summary.layersLeft, 4);
-  assert.equal(parity.summary.modulesLeft, 13);
+  const zhSpec = parseHouseSpec(commerce.zhYaml).spec!;
 
   const mutatedZh = structuredClone(zhSpec);
   mutatedZh.layers[1]!.modules[0]!.id = 'renamed-catalog';

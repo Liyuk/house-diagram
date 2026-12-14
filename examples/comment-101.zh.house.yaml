@@ -1,0 +1,62 @@
+id: comment-101
+kicker: 产品设计 · 能力地图
+title: 评论系统 101 产品能力架构
+subtitle: 受审核成本与社区信任边界约束的模块化评论能力体系
+locale: zh-CN
+theme: warm-stone
+roof:
+  label: 产品目标
+  goal: 帮助用户表达观点并沉淀可复用答案，同时避免过度消耗审核资源与创作者精力
+leftRail:
+  id: entry-surfaces
+  title: 接入场景
+  subtitle: 文章与主题上下文
+  items:
+    - 长文深度讨论区
+    - 问答互助面板
+    - 媒体内容点评笔记
+    - 产品更新日志反馈
+layers:
+  - id: expression
+    title: 表达与共创层
+    subtitle: 降低参与门槛并促成作者与读者对话
+    modules:
+      - id: submission
+        title: 表达与提交
+        items: [图文评论, 结构化提问, 勘误补充]
+      - id: conversation
+        title: 对话与共创
+        accent: true
+        items: [嵌套回复, 投票表态, 作者引用置顶]
+  - id: discovery
+    title: 发现与决策支持层
+    subtitle: 将零散讨论整理为可快速扫描的答案
+    modules:
+      - id: ranking
+        title: 排序与视图
+        items: [最新发布, 有用投票, 已解决优先]
+      - id: synthesis
+        title: 筛选与摘要
+        items: [主题标签, 作者高亮, 折叠长串]
+  - id: retention
+    title: 贡献激励与回访层
+    subtitle: 为贡献者与读者建立正向闭环
+    modules:
+      - id: recognition
+        title: 认可与任务
+        items: [有用徽章, 采纳答案, 贡献者等级]
+      - id: subscriptions
+        title: 收藏与关注
+        items: [收藏回答, 讨论提醒, 精选摘要]
+rightRail:
+  id: trust-governance
+  title: 信任与治理
+  subtitle: 贯穿每一层能力边界
+  items:
+    - 可见性与申诉状态机
+    - 反作弊与垃圾内容防御
+    - 激励规则透明披露
+    - 作者与读者权限隔离
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 各业务场景按需组合评论能力模块，同时将问题解决率、创作者负载与社区信任度持续反馈给治理策略。

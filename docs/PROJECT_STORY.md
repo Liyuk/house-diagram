@@ -64,14 +64,17 @@ Three design decisions shaped the implementation and could reasonably have gone 
 
 ## Walkthrough: Compiler, Linter, and Static Playground
 
-All core modules (`src/dsl/`, `src/compiler/`, `src/linter/`) share zero Node built-ins so the Node 24 CLI (`bin/house-diagram.mjs`) and the static GitHub Pages playground (`docs/playground.js`, bundled to `199.7 KB` with zero external runtime CDNs) run identical code.
+All core modules (`src/dsl/`, `src/compiler/`, `src/linter/`) share zero Node built-ins so the Node 24 CLI (`bin/house-diagram.mjs`) and the static GitHub Pages playground (`docs/playground.js`, bundled to `221.1 KB` with zero external runtime CDNs) run identical code.
 
 Running `house-diagram lint examples/broken-ai-sample.svg --json` against a fixture combining real-world AI SVG defects catches **23 errors and 2 warnings** across **11 rule codes** (`IMG_EXTERNAL_FONT_IMPORT`, `UNDEFINED_URL_REF`, `CSS_SELECTOR_TYPO`, `CSS_UNUSED_SELECTOR`, `TEXT_OVERFLOW_CARD`, `TSPAN_LINE_COLLAPSE`, `BOX_OVERLAP`, `TEXT_OVERLAP`, `MOBILE_FONT_SUBOPTIMAL`, `MOBILE_FONT_TOO_SMALL`, `LOW_CONTRAST`), while flagging the `960×540` canvas's `9px` caption shrinking to `3.52px` at `375px`.
 
 ![house-diagram split-pane playground showing live YAML compilation for Multi-Domain Commerce Platform](./screenshots/hero.webp)
-*Split-pane playground (`docs/index.html`) running entirely client-side with bilingual EN/ZH parity verification.*
+*Split-pane playground (`docs/index.html`) running entirely client-side with `Fit View / 100%` zoom, inline card badges, and bilingual EN/ZH parity verification.*
 
-By contrast, compiling all 5 built-in architecture examples (`multi-domain-commerce`, `ai-gateway`, `comment-101`, `seo-geo-loop`, `incentive-ledger`) plus the two Chinese bilingual siblings across all 5 WCAG-checked themes passes strict linting with **0 errors and 0 warnings**, and the 16-test `node --test` suite verifies parser equivalence, Ambiguous-Width pricing, kinsoku line breaking, multi-line `<tspan>` bounds, `<g transform>` coordinates, alpha-composited contrast, and CLI exits.
+By contrast, compiling all 5 built-in architecture examples (`multi-domain-commerce`, `ai-gateway`, `comment-101`, `seo-geo-loop`, `incentive-ledger`) and all 5 Chinese bilingual siblings across all 5 WCAG-checked themes passes strict linting with **0 errors and 0 warnings**, the 19-test `node --test` suite verifies parser equivalence, Ambiguous-Width pricing, `>= 1.14x` bold scaling, phrase-atomic `·` wrapping, kinsoku line breaking, sibling card alignment, roof `<clipPath>` geometry, `>= 14px` bottom-bar padding, multi-line `<tspan>` bounds, `<g transform>` coordinates, alpha-composited contrast, and CLI exits, and `npm run verify:bbox` validates all 20 compiled SVGs in real headless Chromium (`text.getBBox()`) with 0 overflows and 0 overlaps.
+
+![Bilingual Chinese playground showing AI Gateway & Quota Router with Chinese UI chrome](./screenshots/hero-zh.webp)
+*Full ZH/EN bilingual playground (`?lang=zh`) switching both diagram specs and UI chrome with phrase-atomic `·` item wrapping.*
 
 ![Side-by-side comparison of Broken AI SVG with red bounding overlays vs clean compiled House Diagram](./screenshots/linter-comparison.webp)
 *Broken AI-generated SVG (23 errors, 2 warnings with interactive bounding overlays) alongside clean compiled output.*
@@ -81,10 +84,10 @@ By contrast, compiling all 5 built-in architecture examples (`multi-domain-comme
 
 ## Status, Limitations, and Scope Boundaries
 
-`house-diagram` is at `v1.0.0` (MIT). The CLI, compiler, linter, portable skill (`skills/house-diagram/SKILL.md`), and static playground are live and covered by CI on Node 24.
+`house-diagram` is at `v1.1.0` (MIT). The CLI, compiler, linter, portable skill (`skills/house-diagram/SKILL.md`), Chromium `getBBox()` verification script (`scripts/verify-svg-bbox.mjs`), and bilingual static playground are live and covered by CI on Node 24.
 
 Known limitations are direct consequences of staying browserless and lightweight:
-- The pure TypeScript XML/CSS parser supports standard `<svg>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<path>`, `<text>`, `<tspan>`, `<g transform>`, `<defs>`, and class/ID/descendant rules; it does not evaluate `<use>` shadow trees, arbitrary CSS `:nth-child` selectors, or `<textPath>` curves.
+- The pure TypeScript XML/CSS parser supports standard `<svg>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<path>`, `<text>`, `<tspan>`, `<g transform>`, `<defs>`, `<clipPath>`, and class/ID/descendant rules; it does not evaluate `<use>` shadow trees, arbitrary CSS `:nth-child` selectors, or `<textPath>` curves.
 - Glyph width estimation uses calibrated Unicode metrics rather than loading platform font files via HarfBuzz; unusually wide display fonts not in standard sans/CJK stacks can still differ slightly from estimates.
 - Desktop `1080px` posters still fail the default `375px` mobile legibility check when inspected alone (`~3.47px` effective small labels)—deliberately nudging authors to pair desktop SVGs with `--mobile` variants via `<picture>` or pass `--viewport desktop` explicitly.
 

@@ -1,6 +1,6 @@
 {
   "name": "house-diagram",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Goal-driven capability house diagram DSL, deterministic CJK/Latin SVG compiler, standalone visual SVG linter (overflow/overlap/mobile), and AI coding-agent skill pack.",
   "type": "module",
   "bin": {
@@ -28,6 +28,7 @@
     "build": "tsc -p tsconfig.build.json",
     "build:demo": "node scripts/build-demo.mjs",
     "test": "node --test tests/*.test.ts",
+    "verify:bbox": "node scripts/verify-svg-bbox.mjs",
     "prepack": "npm run build && npm run build:demo"
   },
   "keywords": [

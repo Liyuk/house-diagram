@@ -27,26 +27,28 @@ Two complementary workflows break quietly in technical writing and AI-assisted e
 1. **Dual-Target Goal-Driven Compiler (`src/dsl/`, `src/compiler/`):**
    - Validates `roof.goal` for outcome + architectural tension (rejects title echoes), enforces `3–5` responsibility layers and `2–5` modules per layer with second-level classifications, omits empty `leftRail` / `rightRail` automatically, and renders `bottomBar.invariant`.
    - Emits **self-contained SVG** (no external `@import`, explicit CJK + Latin font stacks, semantic `role="img"`, `<title>`, `<desc>`) alongside synchronized **Mermaid `flowchart TB`**.
-   - Supports bilingual structural parity verification across `zh` and `en` specs (`house-diagram compare`).
+    - Supports bilingual structural parity verification across `zh` and `en` specs (`house-diagram compare`) for all 5 built-in presets.
 2. **Standalone Visual SVG Linter (`src/linter/`, Zero Chromium Required):**
    - Parses `<svg>`, `<rect>`, `<text>`, multi-line `<tspan>`, `<style>`, `<line>`, `<path>`, and nested `<g transform="translate/scale/matrix(...)">`.
    - Fixes verified blind spots in existing SVG lint tools (such as `bybit-exchange/svg-diagram`):
      - **True box-over-box & text-over-text collision graph** (ignoring deliberate parent-child containment).
      - **Independent multi-line `<tspan>` bounds** instead of concatenating lines.
-     - **CJK + East Asian Ambiguous-Width glyph pricing** (`—`, `→`, `□`, `·`, `「」`) preventing ~42% width under-estimation.
+     - **CJK + East Asian Ambiguous-Width glyph pricing** (`—`, `→`, `□`, `·`, `「」`) + phrase-atomic `·` item wrapping and `>= 1.14x` bold safety margins.
      - **`<img>`-safe hygiene**: detects blocked `@import` / remote `@font-face` URLs, `<foreignObject>`, CSS class typos (`CSS_SELECTOR_TYPO`), unused CSS rules, undefined `url(#...)` refs, and unescaped XML `&`.
      - **Alpha-composited WCAG contrast** and optional **`--spec` + `--parity` semantic drift gate**.
 3. **`375px` Mobile Effective Font Legibility Gate + `--mobile` Reflow:**
    - Computes `effectivePx = fontSize * (375 / viewBoxWidth)` (`< 7px` error, `< 9.5px` warning).
    - `--mobile` / `--responsive` compiles a dedicated `375px` vertical reflow collapsing rails into top/bottom bands and stacking modules at `>= 10.5px` (`0 errors, 0 warnings`).
-4. **Zero-Server Static Playground (`docs/index.html`):**
-   - 5 built-in architecture specs, 5 WCAG-checked themes (`editorial-paper`, `blueprint-slate`, `warm-stone`, `dark-studio`, `high-contrast`), Desktop `1080px` vs Mobile `375px` toggle with scale ruler, bilingual `EN`/`ZH` parity switch, synced Mermaid viewer, and **"Broken AI SVG vs Clean"** live overlay inspector.
+4. **Zero-Server Bilingual Static Playground (`docs/index.html`):**
+   - 5 built-in architecture specs with **100% EN/ZH bilingual parity** (including full ZH/EN UI localization via `EN / ZH` toggle or `?lang=zh|en`), 5 WCAG-checked themes (`editorial-paper`, `blueprint-slate`, `warm-stone`, `dark-studio`, `high-contrast`), **`Fit View / 100%`** zoom toggle, Desktop `1080px` vs Mobile `375px` toggle with scale ruler, synced Mermaid viewer, and **"Broken AI SVG vs Clean"** live overlay inspector.
 5. **Portable Agent Skill (`skills/house-diagram/SKILL.md`):**
    - Installable via `npx skills add Liyuk/house-diagram` with judgment-before-syntax gates matching editorial discipline.
 
 ---
 
 ## Visual Verification & Mobile Reflow
+
+![Bilingual Chinese playground compiling AI Gateway & Quota Router in Fit View](docs/screenshots/hero-zh.webp)
 
 ![Broken AI SVG vs Linted & Compiled comparison with bounding-box overlay](docs/screenshots/linter-comparison.webp)
 
@@ -124,10 +126,11 @@ Be explicit about where `house-diagram` is the wrong tool:
 
 ```bash
 npm ci
-npm run typecheck   # Strict TypeScript check
-npm test            # Node built-in test runner (tests/*.test.ts)
-npm run build       # Emit dist/ ESM + types
-npm run build:demo  # Bundle zero-CDN docs/playground.js
+npm run typecheck    # Strict TypeScript check
+npm test             # Node built-in test runner (tests/*.test.ts)
+npm run build        # Emit dist/ ESM + types
+npm run build:demo   # Bundle zero-CDN docs/playground.js
+npm run verify:bbox  # Headless Chromium getBBox() check over all 20 compiled SVGs
 ```
 
 ## License

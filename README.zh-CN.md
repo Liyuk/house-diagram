@@ -28,11 +28,13 @@
 
 ## 五项核心能力
 
-1. **双目标语义编译器（`src/dsl/`、`src/compiler/`）：** 校验屋顶“成果 + 张力”目标、限制 `3–5` 个职责层与每层 `2–5` 个模块及二级分类、自动省略空侧栏、渲染底部架构不变量，并支持 `zh`/`en` 双语结构等价校验（`house-diagram compare`）。
-2. **独立视觉 SVG Linter（`src/linter/`，零 Chromium 依赖）：** 独立解析 `<tspan>` 多行文本、准确计算 CJK + 东亚模糊宽度 + 拉丁字符宽度、检测盒体与文字碰撞、拦截 `@import` / `<foreignObject>` / CSS 类名拼写错误 / 未定义 `url(#...)`、计算 Alpha 合成后的 WCAG 对比度，并支持 `--spec` 语义同步校验。
+1. **双目标语义编译器（`src/dsl/`、`src/compiler/`）：** 校验屋顶“成果 + 张力”目标、限制 `3–5` 个职责层与每层 `2–5` 个模块及二级分类、自动省略空侧栏、渲染底部架构不变量，并支持全部 5 套内置样例的 `zh`/`en` 双语结构等价校验（`house-diagram compare`）。
+2. **独立视觉 SVG Linter（`src/linter/`，零 Chromium 依赖）：** 独立解析 `<tspan>` 多行文本、准确计算 CJK + 东亚模糊宽度 + 拉丁字符宽度（含 `·` 短语原子换行与 `>= 1.14x` 粗体安全余量）、检测盒体与文字碰撞、拦截 `@import` / `<foreignObject>` / CSS 类名拼写错误 / 未定义 `url(#...)`、计算 Alpha 合成后的 WCAG 对比度，并支持 `--spec` 语义同步校验。
 3. **`375px` 移动端有效字号门禁 + `--mobile` 垂直重排：** 计算 `effectivePx = fontSize * (375 / viewBoxWidth)`（`< 7px` 报错、`< 9.5px` 警告），并用 `--mobile` / `--responsive` 生成 `>= 10.5px` 有效字号的移动端重排图。
-4. **零服务端静态浏览器工作台（`docs/index.html`）：** 内置 5 套真实架构样例、5 套通过 WCAG 对比度校验的主题、Desktop `1080px` / Mobile `375px` 切换与比例尺、EN/ZH 双语切换、同步 Mermaid 视图，以及“缺陷 AI SVG vs 编译洁净输出”交互式红框高亮对比。
+4. **零服务端全中英双语浏览器工作台（`docs/index.html`）：** 内置 5 套真实架构样例且全部支持 100% 中英文双语切换（含工作台全界面中文化与 `?lang=zh|en`）、5 套通过 WCAG 对比度校验的主题、**`适应视口 / 100% 原寸`**缩放切换、Desktop `1080px` / Mobile `375px` 切换与比例尺、同步 Mermaid 视图，以及“缺陷 AI SVG vs 编译洁净输出”交互式红框高亮对比。
 5. **可安装 Agent Skill（`skills/house-diagram/SKILL.md`）：** 支持 `npx skills add Liyuk/house-diagram`，把“先判断该不该画能力屋、先定语义骨架、0 error / 0 warning 才允许交付”固化为工作流。
+
+![全中文界面与 AI 网关中文能力屋编译预览](docs/screenshots/hero-zh.webp)
 
 ![缺陷 AI SVG 与洁净编译结果的对比高亮图](docs/screenshots/linter-comparison.webp)
 
@@ -92,6 +94,7 @@ npm run typecheck
 npm test
 npm run build
 npm run build:demo
+npm run verify:bbox  # 使用真实 Chromium getBBox() 验证全部 20 份编译 SVG 零溢出碰撞
 ```
 
 ## 开源协议

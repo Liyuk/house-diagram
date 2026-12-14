@@ -2,6 +2,19 @@
 
 All notable changes to `house-diagram` are documented in this file.
 
+## [1.1.0] - 2026-12-14
+
+### Fixed
+- **Phrase-atomic `·` wrapping & bold safety factor (`src/compiler/text-metrics.ts`, `src/compiler/layout.ts`):** `wrapTextLines` now wraps `·`-joined module items strictly on `·` segment boundaries (never splitting short CJK/EN phrases like `审计标签`, `上下文窗口`, `配额快照`, or `localized copy` mid-phrase unless a single item exceeds box width), and raises bold width safety factors (`1.20x` Latin / `1.14x` CJK & monospace, `>= 1.14x` over regular) across macOS and Linux font stacks.
+- **Sibling module card alignment (`src/compiler/layout.ts`):** Optional card badges (e.g., `EDGE`) now render inline on the right of the card title header row when space permits, and desktop layer rows harmonize both title baseline offsets and horizontal `dividerY` across sibling cards.
+- **Roof `<clipPath>` & generous `bottomBar` padding (`src/compiler/svg-emitter.ts`, `src/compiler/layout.ts`):** Clipped the 4px roof top accent strip with an SVG `<clipPath>` matching the `rx="8"` rounded roof frame, and increased `bottomBar` bottom padding to `>= 15px` below rendered descenders.
+- **Playground viewport clipping & lint overlay alignment (`docs/index.html`, `src/playground/app.ts`):** Added `Fit View / 100%` zoom modes (defaulting to `Fit View` so the full house diagram fits cleanly above the fold), switched desktop workspace to a flex viewport container, matched `.svg-layer-wrap` aspect ratio to the target `viewBox`, and added explicit `preserveAspectRatio="xMidYMid meet"` on `.lint-overlay-svg`.
+
+### Added
+- **100% bilingual EN/ZH parity across all 5 presets (`examples/*.zh.house.yaml`, `src/examples/catalog.ts`):** Added `comment-101.zh.house.yaml`, `incentive-ledger.zh.house.yaml`, and `seo-geo-loop.zh.house.yaml`, registered all 5 Chinese siblings in `BUILTIN_EXAMPLES`, and verified `compareSpecs` parity in CI and unit tests.
+- **Full ZH/EN bilingual playground UI (`src/playground/app.ts`):** Switching `EN / ZH` (or `?lang=zh|en`) localizes both the diagram spec and all playground UI chrome (titles, selectors, tabs, zoom/export buttons, status pills, scale ruler, compare headers, and diagnostic cards).
+- **Real Chromium `getBBox()` SVG verification gate (`scripts/verify-svg-bbox.mjs`):** Compiles all 20 SVGs (5 EN + 5 ZH × Desktop `1080px` & Mobile `375px`) and checks real DOM `text.getBBox()` against enclosing `<rect>` bounds, sibling `<text>` overlaps, `<line>` collisions, `bottomBar` padding, and phrase integrity.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

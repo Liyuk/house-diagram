@@ -1,9 +1,10 @@
 export interface BuiltinExample {
   id: string;
   label: string;
+  zhLabel: string;
   summary: string;
   yaml: string;
-  zhYaml?: string;
+  zhYaml: string;
 }
 
 const MULTI_DOMAIN_COMMERCE_YAML = `id: multi-domain-commerce
@@ -575,6 +576,221 @@ bottomBar:
   invariant: Every spendable balance equals the exact sum of immutable ledger entries; policy changes apply forward-only to new accruals and never rewrite settled history.
 `;
 
+const COMMENT_101_ZH_YAML = `id: comment-101
+kicker: 产品设计 · 能力地图
+title: 评论系统 101 产品能力架构
+subtitle: 受审核成本与社区信任边界约束的模块化评论能力体系
+locale: zh-CN
+theme: warm-stone
+roof:
+  label: 产品目标
+  goal: 帮助用户表达观点并沉淀可复用答案，同时避免过度消耗审核资源与创作者精力
+leftRail:
+  id: entry-surfaces
+  title: 接入场景
+  subtitle: 文章与主题上下文
+  items:
+    - 长文深度讨论区
+    - 问答互助面板
+    - 媒体内容点评笔记
+    - 产品更新日志反馈
+layers:
+  - id: expression
+    title: 表达与共创层
+    subtitle: 降低参与门槛并促成作者与读者对话
+    modules:
+      - id: submission
+        title: 表达与提交
+        items: [图文评论, 结构化提问, 勘误补充]
+      - id: conversation
+        title: 对话与共创
+        accent: true
+        items: [嵌套回复, 投票表态, 作者引用置顶]
+  - id: discovery
+    title: 发现与决策支持层
+    subtitle: 将零散讨论整理为可快速扫描的答案
+    modules:
+      - id: ranking
+        title: 排序与视图
+        items: [最新发布, 有用投票, 已解决优先]
+      - id: synthesis
+        title: 筛选与摘要
+        items: [主题标签, 作者高亮, 折叠长串]
+  - id: retention
+    title: 贡献激励与回访层
+    subtitle: 为贡献者与读者建立正向闭环
+    modules:
+      - id: recognition
+        title: 认可与任务
+        items: [有用徽章, 采纳答案, 贡献者等级]
+      - id: subscriptions
+        title: 收藏与关注
+        items: [收藏回答, 讨论提醒, 精选摘要]
+rightRail:
+  id: trust-governance
+  title: 信任与治理
+  subtitle: 贯穿每一层能力边界
+  items:
+    - 可见性与申诉状态机
+    - 反作弊与垃圾内容防御
+    - 激励规则透明披露
+    - 作者与读者权限隔离
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 各业务场景按需组合评论能力模块，同时将问题解决率、创作者负载与社区信任度持续反馈给治理策略。
+`;
+
+const SEO_GEO_LOOP_ZH_YAML = `id: seo-geo-loop
+kicker: 搜索工程 · 证据闭环
+title: SEO 到 GEO 证据驱动闭环
+subtitle: 由人工编辑评审把关的可观测搜索增长系统
+locale: zh-CN
+theme: high-contrast
+roof:
+  label: 设计目标
+  goal: 将搜索展现与 AI 引用信号转化为可验证的站点改进，同时杜绝追逐虚荣流量
+leftRail:
+  id: external-signals
+  title: 观测信号源
+  subtitle: 基于事实的遥测输入
+  items:
+    - Search Console 查询报表
+    - 抓取与索引状态日志
+    - AI 引擎引用来源快照
+    - 站内零结果搜索记录
+layers:
+  - id: collection
+    title: 信号采集与归一化层
+    subtitle: 在本地沉淀查询与索引观测数据
+    modules:
+      - id: gsc-ingest
+        title: 搜索信号采集
+        items: [展现次数, 点击率变化, 语种拆分]
+      - id: content-inventory
+        title: 内容资产清单
+        items: [规范 URL, 核心查询词, 标签映射]
+  - id: triage
+    title: 缺口与互噬分诊层
+    subtitle: 动笔改写前先诊断真实读者需求
+    modules:
+      - id: intent-match
+        title: 意图匹配分析
+        accent: true
+        items: [未覆盖查询, 薄弱段落, 语种错配]
+      - id: overlap-audit
+        title: 同类互噬检查
+        items: [重复目标词, 内链缺口, 标题字宽预算]
+  - id: editorial
+    title: 编辑判断与双语对齐层
+    subtitle: 遵循严格证据规则的人工内容修订
+    modules:
+      - id: prose-revision
+        title: 证据支撑修订
+        items: [回应真实需求, 核验事实, 剔除空话]
+      - id: bilingual-sync
+        title: 双语结构同步
+        items: [中英结构对齐, 信达雅审校, 本地化查询]
+  - id: verification
+    title: 静态构建与质量门禁层
+    subtitle: 发布上线前的自动化校验关卡
+    modules:
+      - id: static-gates
+        title: 内容与链接审计
+        items: [Schema 校验, 60 列标题门禁, 死链扫描]
+      - id: post-deploy
+        title: 线上源站核验
+        items: [响应头校验, 缓存规则, 浏览器冒烟]
+rightRail:
+  id: editorial-bounds
+  title: 编辑护栏
+  subtitle: 自动化脚本的明确边界
+  items:
+    - 脚本永不自动发布文章
+    - 零虚构搜索量与伪数据
+    - 搜索标题严格不超过 60 列
+    - 拒绝脱离专业域的热点
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 信号报告仅作为诊断证据辅助人工编辑决策；自动化脚本绝不生成未经审校的正文，也不得擅自将草稿切换为发布状态。
+`;
+
+const INCENTIVE_LEDGER_ZH_YAML = `id: incentive-ledger
+kicker: 经济系统 · 可审计结算
+title: 贡献者激励双分录账本
+subtitle: 与外部打款执行隔离的双分录奖励核算体系
+locale: zh-CN
+theme: dark-studio
+roof:
+  label: 设计目标
+  goal: 公平激励可量化的社区贡献，同时确保计提规则、风控冻结与追回全程可审计
+leftRail:
+  id: event-inputs
+  title: 合格贡献事件
+  subtitle: 已签名的贡献凭证
+  items:
+    - 被采纳的方案解答
+    - 经过核验的代码评审
+    - 可复现的缺陷报告
+    - 被采信的技术参考文献
+layers:
+  - id: attribution
+    title: 资格校验与归因层
+    subtitle: 计提奖励前先验证事件真实性
+    modules:
+      - id: provenance
+        title: 事件溯源校验
+        items: [签名主体 ID, 来源哈希, 幂等去重]
+      - id: quality-score
+        title: 质量与关联冲突检测
+        items: [自赞过滤, 刷单团伙识别, 衰减权重]
+  - id: rules
+    title: 奖励策略与预算引擎层
+    subtitle: 受周期上限约束的确定性计提规则
+    modules:
+      - id: budget-pool
+        title: 奖池与封顶控制
+        items: [周期总预算, 单人上限, 准备金比例]
+      - id: vesting
+        title: 留存观察与归属解锁
+        accent: true
+        items: [异议挑战期, 分期解锁, 争议冻结]
+  - id: double-entry
+    title: 不可变双分录账本层
+    subtitle: 只追加不篡改的核算权威事实源
+    modules:
+      - id: accruals
+        title: 计提入账记录
+        items: [待结算贷记, 策略版本引用, 幂等键]
+      - id: reversals
+        title: 追回与冲正调整
+        items: [补偿分录, 原因编码, 血缘关联]
+      - id: balances
+        title: 余额状态快照
+        items: [可用余额, 冻结金额, 已结算总额]
+  - id: payout
+    title: 清算结算与合规层
+    subtitle: 受账本不变量门禁约束的外部出款
+    modules:
+      - id: payout-batch
+        title: 打款批次调度
+        items: [清算批次, 银行通道适配, 回执锁定]
+      - id: compliance
+        title: 税务与争议复核
+        items: [KYC 阈值, 审计导出, 申诉轨迹]
+rightRail:
+  id: risk-controls
+  title: 核算硬约束
+  subtitle: 反欺诈与审计不变量
+  items:
+    - 贡献事件幂等入账
+    - 已结账周期只读锁定
+    - 严禁静默篡改账户余额
+    - 追回必须生成冲正分录
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 每一笔可支配余额都严格等于不可变账本分录的代数和；策略变更仅对新增计提前向生效，绝不改写已结算历史。
+`;
+
 export const BROKEN_AI_SVG_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="broken-title">
   <title id="broken-title">Broken AI-Generated Architecture SVG Sample</title>
@@ -622,6 +838,7 @@ export const BUILTIN_EXAMPLES: readonly BuiltinExample[] = [
   {
     id: 'multi-domain-commerce',
     label: 'Multi-Domain Commerce',
+    zhLabel: '多域电商平台架构',
     summary: '4 layers · bilingual EN/ZH parity · editorial-paper',
     yaml: MULTI_DOMAIN_COMMERCE_YAML,
     zhYaml: MULTI_DOMAIN_COMMERCE_ZH_YAML,
@@ -629,6 +846,7 @@ export const BUILTIN_EXAMPLES: readonly BuiltinExample[] = [
   {
     id: 'ai-gateway',
     label: 'AI Gateway & Quota Router',
+    zhLabel: 'AI 网关与配额路由',
     summary: '4 layers · bilingual EN/ZH parity · blueprint-slate',
     yaml: AI_GATEWAY_YAML,
     zhYaml: AI_GATEWAY_ZH_YAML,
@@ -636,20 +854,26 @@ export const BUILTIN_EXAMPLES: readonly BuiltinExample[] = [
   {
     id: 'comment-101',
     label: 'Comment 101 System',
-    summary: '3 layers · modular governance · warm-stone',
+    zhLabel: '评论系统 101 架构',
+    summary: '3 layers · bilingual EN/ZH parity · warm-stone',
     yaml: COMMENT_101_YAML,
+    zhYaml: COMMENT_101_ZH_YAML,
   },
   {
     id: 'seo-geo-loop',
     label: 'SEO → GEO Evidence Loop',
-    summary: '4 layers · editorial evidence · high-contrast',
+    zhLabel: 'SEO → GEO 证据闭环',
+    summary: '4 layers · bilingual EN/ZH parity · high-contrast',
     yaml: SEO_GEO_LOOP_YAML,
+    zhYaml: SEO_GEO_LOOP_ZH_YAML,
   },
   {
     id: 'incentive-ledger',
     label: 'Contributor Incentive Ledger',
-    summary: '4 layers · double-entry audit · dark-studio',
+    zhLabel: '贡献者激励双分录账本',
+    summary: '4 layers · bilingual EN/ZH parity · dark-studio',
     yaml: INCENTIVE_LEDGER_YAML,
+    zhYaml: INCENTIVE_LEDGER_ZH_YAML,
   },
 ];
 

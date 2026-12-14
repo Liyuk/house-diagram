@@ -47,3 +47,6 @@ jobs:
           done
           node bin/house-diagram.mjs compare examples/multi-domain-commerce.zh.house.yaml examples/multi-domain-commerce.house.yaml
           node bin/house-diagram.mjs compare examples/ai-gateway.zh.house.yaml examples/ai-gateway.house.yaml
+          node bin/house-diagram.mjs compare examples/comment-101.zh.house.yaml examples/comment-101.house.yaml
+          node bin/house-diagram.mjs compare examples/seo-geo-loop.zh.house.yaml examples/seo-geo-loop.house.yaml
+          node bin/house-diagram.mjs compare examples/incentive-ledger.zh.house.yaml examples/incentive-ledger.house.yaml

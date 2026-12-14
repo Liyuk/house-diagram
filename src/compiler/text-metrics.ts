@@ -174,8 +174,8 @@ export function classifyCharWidth(
   if (isZeroWidthCodePoint(cp)) return 0;
 
   const { contextHasCjk = false, monospace = false, bold = false } = options;
-  const latinScale = bold ? 1.14 : 1.05;
-  const cjkScale = bold ? 1.03 : 1.0;
+  const latinScale = bold ? 1.2 : 1.05;
+  const cjkScale = bold ? 1.14 : 1.0;
 
   if (isFullwidthCjkCodePoint(cp)) {
     return 1.02 * cjkScale;
@@ -194,7 +194,7 @@ export function classifyCharWidth(
   }
 
   if (monospace && cp >= 0x20 && cp <= 0x7e) {
-    return 0.61 * (bold ? 1.03 : 1.0);
+    return 0.61 * (bold ? 1.14 : 1.0);
   }
 
   const fixed = ASCII_RATIO[ch];
@@ -265,9 +265,130 @@ function tokenizeForWrap(text: string): WrapToken[] {
   return tokens;
 }
 
+function wrapParagraphTokens(
+  trimmedPara: string,
+  safeMax: number,
+  style: TextStyleMetrics,
+): string[] {
+  const tokens = tokenizeForWrap(trimmedPara);
+  const lines: string[] = [];
+  let current = '';
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i]!;
+    if (tok.isSpace && !current) {
+      continue;
+    }
+
+    const candidate = current + tok.text;
+    if (measureTextWidth(candidate, style) <= safeMax) {
+      current = candidate;
+      continue;
+    }
+
+    if (!current) {
+      // Single long Latin token wider than safeMax: break by character
+      let chunk = '';
+      for (const ch of tok.text) {
+        if (chunk && measureTextWidth(chunk + ch, style) > safeMax) {
+          lines.push(chunk);
+          chunk = ch;
+        } else {
+          chunk += ch;
+        }
+      }
+      current = chunk;
+      continue;
+    }
+
+    // Kinsoku check: avoid starting a new line with closing punctuation without exceeding safeMax
+    const firstChar = [...tok.text][0] ?? '';
+    if (KIN_NO_LINE_START.has(firstChar) && current.length > 1) {
+      if (measureTextWidth(current + tok.text, style) <= safeMax) {
+        lines.push((current + tok.text).trimEnd());
+        current = '';
+      } else {
+        const chars = [...current];
+        const moved = chars.pop() ?? '';
+        const head = chars.join('').trimEnd();
+        if (head) lines.push(head);
+        current = moved + tok.text;
+      }
+      continue;
+    }
+
+    // Avoid stranding an opening bracket at end of previous line
+    const currentChars = [...current.trimEnd()];
+    const lastChar = currentChars.at(-1) ?? '';
+    if (KIN_NO_LINE_END.has(lastChar) && currentChars.length > 1) {
+      const prefix = currentChars.slice(0, -1).join('').trimEnd();
+      lines.push(prefix);
+      current = tok.isSpace ? lastChar : lastChar + tok.text;
+      continue;
+    }
+
+    lines.push(current.trimEnd());
+    current = tok.isSpace ? '' : tok.text;
+  }
+
+  if (current.trimEnd()) {
+    lines.push(current.trimEnd());
+  }
+
+  return lines;
+}
+
+function wrapDotJoinedParagraph(
+  trimmedPara: string,
+  safeMax: number,
+  style: TextStyleMetrics,
+): string[] {
+  const segments = trimmedPara
+    .split(/\s*·\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (segments.length <= 1) {
+    return wrapParagraphTokens(trimmedPara, safeMax, style);
+  }
+
+  const lines: string[] = [];
+  let current = '';
+
+  for (const seg of segments) {
+    if (measureTextWidth(seg, style) > safeMax) {
+      if (current) {
+        lines.push(current);
+        current = '';
+      }
+      lines.push(...wrapParagraphTokens(seg, safeMax, style));
+      continue;
+    }
+
+    if (!current) {
+      current = seg;
+      continue;
+    }
+
+    const candidate = `${current} · ${seg}`;
+    if (measureTextWidth(candidate, style) <= safeMax) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = seg;
+    }
+  }
+
+  if (current) {
+    lines.push(current);
+  }
+
+  return lines;
+}
+
 /**
- * Wrap text at Latin word boundaries and CJK character boundaries (respecting basic
- * kinsoku rules) so rendered text stays strictly inside `maxWidth`.
+ * Wrap text at Latin word boundaries, atomic `·`-joined item boundaries, and CJK
+ * character boundaries (respecting basic kinsoku rules) so rendered text stays
+ * strictly inside `maxWidth`.
  */
 export function wrapTextLines(
   text: string,
@@ -286,68 +407,11 @@ export function wrapTextLines(
       lines.push('');
       continue;
     }
-    const tokens = tokenizeForWrap(trimmedPara);
-    let current = '';
 
-    for (let i = 0; i < tokens.length; i += 1) {
-      const tok = tokens[i]!;
-      if (tok.isSpace && !current) {
-        continue;
-      }
-
-      const candidate = current + tok.text;
-      if (measureTextWidth(candidate, style) <= safeMax) {
-        current = candidate;
-        continue;
-      }
-
-      if (!current) {
-        // Single long Latin token wider than safeMax: break by character
-        let chunk = '';
-        for (const ch of tok.text) {
-          if (chunk && measureTextWidth(chunk + ch, style) > safeMax) {
-            lines.push(chunk);
-            chunk = ch;
-          } else {
-            chunk += ch;
-          }
-        }
-        current = chunk;
-        continue;
-      }
-
-      // Kinsoku check: avoid starting a new line with closing punctuation without exceeding safeMax
-      const firstChar = [...tok.text][0] ?? '';
-      if (KIN_NO_LINE_START.has(firstChar) && current.length > 1) {
-        if (measureTextWidth(current + tok.text, style) <= safeMax) {
-          lines.push((current + tok.text).trimEnd());
-          current = '';
-        } else {
-          const chars = [...current];
-          const moved = chars.pop() ?? '';
-          const head = chars.join('').trimEnd();
-          if (head) lines.push(head);
-          current = moved + tok.text;
-        }
-        continue;
-      }
-
-      // Avoid stranding an opening bracket at end of previous line
-      const currentChars = [...current.trimEnd()];
-      const lastChar = currentChars.at(-1) ?? '';
-      if (KIN_NO_LINE_END.has(lastChar) && currentChars.length > 1) {
-        const prefix = currentChars.slice(0, -1).join('').trimEnd();
-        lines.push(prefix);
-        current = tok.isSpace ? lastChar : lastChar + tok.text;
-        continue;
-      }
-
-      lines.push(current.trimEnd());
-      current = tok.isSpace ? '' : tok.text;
-    }
-
-    if (current.trimEnd()) {
-      lines.push(current.trimEnd());
+    if (trimmedPara.includes('·')) {
+      lines.push(...wrapDotJoinedParagraph(trimmedPara, safeMax, style));
+    } else {
+      lines.push(...wrapParagraphTokens(trimmedPara, safeMax, style));
     }
   }
 

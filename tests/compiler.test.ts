@@ -93,3 +93,26 @@ bottomBar:
   assert.ok(mmd.includes('ROOF --> BODY'));
   assert.ok(mmd.includes('BODY --> INVARIANT'));
 });
+
+test('aligns sibling module card titles/dividers, clips roof accent bar, and preserves >= 14px bottomBar padding', () => {
+  const commerce = parseHouseSpec(BUILTIN_EXAMPLES[0]!.yaml).spec!;
+  const { svg, layout } = compileHouseToSvg(commerce, { mode: 'desktop' });
+
+  // Roof accent bar uses a matching clipPath defined in <defs>
+  assert.ok(svg.includes('<clipPath id="hd-multi-domain-commerce-desktop-roof-clip">'));
+  assert.ok(svg.includes('clip-path="url(#hd-multi-domain-commerce-desktop-roof-clip)"'));
+
+  // Sibling cards in layer 0 (where Card 1 has EDGE badge) share aligned title Y and dividerY
+  const layer0 = layout.layers[0]!;
+  const titleYs = layer0.modules.map((m) => m.titleText.y);
+  const dividerYs = layer0.modules.map((m) => m.dividerY);
+  assert.ok(Math.max(...titleYs) - Math.min(...titleYs) === 0, `Misaligned titles: ${titleYs}`);
+  assert.ok(Math.max(...dividerYs) - Math.min(...dividerYs) === 0, `Misaligned dividers: ${dividerYs}`);
+
+  // bottomBar bottom padding >= 14px below last text visual descender
+  const lastBlock = layout.bottomBar.noteText ?? layout.bottomBar.invariantText;
+  const lastDescender =
+    lastBlock.y + (lastBlock.lines.length - 1) * lastBlock.lineHeight + lastBlock.fontSize * 0.25;
+  const padBottom = layout.bottomBar.y + layout.bottomBar.height - lastDescender;
+  assert.ok(padBottom >= 14, `Expected bottomBar padding >= 14px, got ${padBottom}`);
+});

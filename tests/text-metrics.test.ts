@@ -56,3 +56,46 @@ test('wraps English and Chinese lines strictly inside maxWidth and respects kins
     assert.ok(!/^[，。、；：！？）》」】]/.test(line), `Line "${line}" violated kinsoku start rule`);
   }
 });
+
+test('wraps dot-joined module items strictly on dot boundaries without splitting CJK/EN phrases', () => {
+  const style = { fontSize: 11, fontWeight: 400 };
+  const samples = [
+    { text: '密钥擦除 · 域名白名单 · 审计标签', maxWidth: 145, items: ['密钥擦除', '域名白名单', '审计标签'] },
+    { text: '可用性校验 · 能力标记 · 上下文窗口', maxWidth: 145, items: ['可用性校验', '能力标记', '上下文窗口'] },
+    { text: '真实开销 · 缓存命中 · 配额快照', maxWidth: 145, items: ['真实开销', '缓存命中', '配额快照'] },
+    { text: 'layout slots · localized copy · feature flags', maxWidth: 150, items: ['layout slots', 'localized copy', 'feature flags'] },
+  ];
+
+  for (const sample of samples) {
+    const wrapped = wrapTextLines(sample.text, sample.maxWidth, style);
+    assert.ok(wrapped.length >= 2, `Expected multi-line wrap for "${sample.text}"`);
+    for (const line of wrapped) {
+      assert.ok(
+        measureTextWidth(line, style) <= sample.maxWidth + 0.5,
+        `Line "${line}" exceeded ${sample.maxWidth}px`,
+      );
+      assert.ok(!line.endsWith('·') && !line.startsWith('·'), `Dangling middle dot in "${line}"`);
+    }
+    for (const item of sample.items) {
+      assert.ok(
+        wrapped.some((line) => line.includes(item)),
+        `Item "${item}" was broken mid-phrase across lines: ${JSON.stringify(wrapped)}`,
+      );
+    }
+  }
+});
+
+test('applies >= 1.14x bold text width safety factor across Latin, CJK, and monospace', () => {
+  for (const sample of ['Channel Composer', '多域电商平台能力架构', 'ARCHITECTURAL INVARIANT']) {
+    const regularW = measureTextWidth(sample, { fontSize: 13, fontWeight: 400 });
+    const boldW = measureTextWidth(sample, { fontSize: 13, fontWeight: 700 });
+    const ratio = boldW / regularW;
+    assert.ok(
+      ratio >= 1.14,
+      `Expected bold/regular ratio >= 1.14 for "${sample}", got ${ratio.toFixed(3)}`,
+    );
+  }
+  const monoReg = measureTextWidth('DESIGN GOAL', { fontSize: 11, fontWeight: 400, fontFamily: 'monospace' });
+  const monoBold = measureTextWidth('DESIGN GOAL', { fontSize: 11, fontWeight: 700, fontFamily: 'monospace' });
+  assert.ok(monoBold / monoReg >= 1.14);
+});

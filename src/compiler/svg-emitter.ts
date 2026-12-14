@@ -68,12 +68,13 @@ export function renderHouseSvgFromLayout(layout: HouseLayout): string {
   const rootId = `hd-${layout.id}-${layout.mode}`;
   const titleId = `${rootId}-title`;
   const descId = `${rootId}-desc`;
-  const { theme } = layout;
+  const roofClipId = `${rootId}-roof-clip`;
+  const { theme, roof } = layout;
 
   const lines: string[] = [];
   lines.push(`<?xml version="1.0" encoding="UTF-8"?>`);
   lines.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(layout.width)}" height="${fmt(layout.height)}" viewBox="0 0 ${fmt(layout.width)} ${fmt(layout.height)}" role="img" aria-labelledby="${escapeXml(titleId)} ${escapeXml(descId)}" id="${escapeXml(rootId)}" data-house-mode="${layout.mode}" data-house-theme="${theme.id}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(layout.width)}" height="${fmt(layout.height)}" viewBox="0 0 ${fmt(layout.width)} ${fmt(layout.height)}" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="${escapeXml(titleId)} ${escapeXml(descId)}" id="${escapeXml(rootId)}" data-house-mode="${layout.mode}" data-house-theme="${theme.id}">`,
   );
   lines.push(`<title id="${escapeXml(titleId)}">${escapeXml(layout.title)}</title>`);
   lines.push(`<desc id="${escapeXml(descId)}">${escapeXml(layout.description)}</desc>`);
@@ -82,6 +83,11 @@ export function renderHouseSvgFromLayout(layout: HouseLayout): string {
   lines.push(`    #${escapeXml(rootId)} .hd-sans { font-family: ${SANS_STACK}; }`);
   lines.push(`    #${escapeXml(rootId)} .hd-mono { font-family: ${MONO_STACK}; }`);
   lines.push(`  </style>`);
+  lines.push(`  <clipPath id="${escapeXml(roofClipId)}">`);
+  lines.push(
+    `    <rect x="${fmt(roof.x)}" y="${fmt(roof.y)}" width="${fmt(roof.width)}" height="${fmt(roof.height)}" rx="8"/>`,
+  );
+  lines.push(`  </clipPath>`);
   lines.push(`</defs>`);
   lines.push(
     `<rect data-house-role="canvas" x="0" y="0" width="${fmt(layout.width)}" height="${fmt(layout.height)}" fill="${theme.canvasBg}"/>`,
@@ -95,13 +101,12 @@ export function renderHouseSvgFromLayout(layout: HouseLayout): string {
   lines.push(`</g>`);
 
   // Roof goal
-  const { roof } = layout;
   lines.push(`<g data-house-role="roof">`);
   lines.push(
     `  <rect x="${fmt(roof.x)}" y="${fmt(roof.y)}" width="${fmt(roof.width)}" height="${fmt(roof.height)}" rx="8" fill="${roof.fill}" stroke="${roof.stroke}" stroke-width="1.5"/>`,
   );
   lines.push(
-    `  <rect x="${fmt(roof.x)}" y="${fmt(roof.y)}" width="${fmt(roof.width)}" height="${fmt(roof.accentBarHeight)}" rx="2" fill="${roof.stroke}"/>`,
+    `  <rect x="${fmt(roof.x)}" y="${fmt(roof.y)}" width="${fmt(roof.width)}" height="${fmt(roof.accentBarHeight)}" fill="${roof.stroke}" clip-path="url(#${escapeXml(roofClipId)})"/>`,
   );
   lines.push(`  ${renderTextBlock(roof.eyebrowText)}`);
   lines.push(`  ${renderTextBlock(roof.goalText)}`);

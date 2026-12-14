@@ -128,46 +128,74 @@ function layoutModuleCard(
   theme: HouseTheme,
   mode: CompileMode,
   modCount: number,
-): { layout: ModuleBoxLayout; minHeight: number } {
+): { layout: ModuleBoxLayout; minHeight: number; titleTopOffset: number } {
   const padX = mode === 'mobile' ? 12 : modCount >= 5 ? 9 : 11;
-  const padTop = mode === 'mobile' ? 11 : 8;
-  const padBottom = mode === 'mobile' ? 11 : 8;
+  const padTop = mode === 'mobile' ? 11 : 9;
+  const padBottom = mode === 'mobile' ? 11 : 9;
   const innerW = (width - 2 * padX) * 0.94;
 
   let cursorY = y + padTop;
   let badgeBox: ModuleBoxLayout['badgeBox'];
+  let titleAvailW = innerW;
+
   if (mod.badge) {
     const badgeFontSize = mode === 'mobile' ? 10.5 : 10;
     const badgeTextW = measureTextWidth(mod.badge, {
       fontSize: badgeFontSize,
-      fontWeight: 600,
+      fontWeight: 700,
       fontFamily: 'mono',
     });
     const badgeW = Math.min(innerW, Math.ceil(badgeTextW + 12));
     const badgeH = 17;
-    badgeBox = {
-      x: x + padX,
-      y: cursorY,
-      width: badgeW,
-      height: badgeH,
-      text: {
-        x: x + padX + badgeW / 2,
-        y: cursorY + 12,
-        lines: [mod.badge],
-        fontSize: badgeFontSize,
-        lineHeight: 14,
-        fontWeight: 600,
-        fontFamily: 'mono',
-        fill: theme.badgeInk,
-        textAnchor: 'middle',
-      },
-    };
-    cursorY += badgeH + 6;
+    const inlineTitleAvailW = innerW - badgeW - 8;
+
+    if (inlineTitleAvailW >= Math.max(70, innerW * 0.45)) {
+      const badgeX = x + width - padX - badgeW;
+      const badgeY = cursorY - 1;
+      badgeBox = {
+        x: badgeX,
+        y: badgeY,
+        width: badgeW,
+        height: badgeH,
+        text: {
+          x: badgeX + badgeW / 2,
+          y: badgeY + 12,
+          lines: [mod.badge],
+          fontSize: badgeFontSize,
+          lineHeight: 14,
+          fontWeight: 700,
+          fontFamily: 'mono',
+          fill: theme.badgeInk,
+          textAnchor: 'middle',
+        },
+      };
+      titleAvailW = inlineTitleAvailW;
+    } else {
+      badgeBox = {
+        x: x + padX,
+        y: cursorY,
+        width: badgeW,
+        height: badgeH,
+        text: {
+          x: x + padX + badgeW / 2,
+          y: cursorY + 12,
+          lines: [mod.badge],
+          fontSize: badgeFontSize,
+          lineHeight: 14,
+          fontWeight: 700,
+          fontFamily: 'mono',
+          fill: theme.badgeInk,
+          textAnchor: 'middle',
+        },
+      };
+      cursorY += badgeH + 6;
+    }
   }
 
+  const titleTopOffset = cursorY - y;
   const titleFontSize = mode === 'mobile' ? 13 : modCount >= 5 ? 11.5 : 12.5;
   const titleLineHeight = mode === 'mobile' ? 18 : 16;
-  const titleLines = wrapTextLines(mod.title, innerW, {
+  const titleLines = wrapTextLines(mod.title, titleAvailW, {
     fontSize: titleFontSize,
     fontWeight: 700,
   });
@@ -232,6 +260,7 @@ function layoutModuleCard(
 
   return {
     minHeight,
+    titleTopOffset,
     layout: {
       id: mod.id,
       x,
@@ -495,6 +524,25 @@ function layoutLayerBand(
         modCount,
       ),
     );
+    const maxTitleOffset = Math.max(...builtCards.map((c) => c.titleTopOffset));
+    for (const c of builtCards) {
+      const titleDelta = maxTitleOffset - c.titleTopOffset;
+      if (titleDelta > 0) {
+        c.layout.titleText.y += titleDelta;
+        c.layout.dividerY += titleDelta;
+        if (c.layout.itemsText) c.layout.itemsText.y += titleDelta;
+        c.minHeight += titleDelta;
+      }
+    }
+    const maxDividerY = Math.max(...builtCards.map((c) => c.layout.dividerY));
+    for (const c of builtCards) {
+      const divDelta = maxDividerY - c.layout.dividerY;
+      if (divDelta > 0) {
+        c.layout.dividerY = maxDividerY;
+        if (c.layout.itemsText) c.layout.itemsText.y += divDelta;
+        c.minHeight += divDelta;
+      }
+    }
     const maxCardH = Math.max(...builtCards.map((c) => c.minHeight), 72);
     for (const c of builtCards) {
       c.layout.height = maxCardH;
@@ -536,19 +584,25 @@ export function computeHouseLayout(spec: HouseSpec, options: CompileOptions = {}
   let kickerText: TextBlockLayout | undefined;
   const kickerLabel = spec.kicker ?? (isZh ? '目标驱动能力屋 · CAPABILITY HOUSE' : 'CAPABILITY HOUSE');
   const kickerSize = mode === 'mobile' ? 10.5 : 11;
+  const kickerLineH = mode === 'mobile' ? 15 : 15;
+  const kickerLines = wrapTextLines(kickerLabel, contentW * 0.96, {
+    fontSize: kickerSize,
+    fontWeight: 700,
+    fontFamily: 'mono',
+  });
   kickerText = {
     x: outerPadX,
     y: cursorY + kickerSize,
-    lines: [kickerLabel],
+    lines: kickerLines,
     fontSize: kickerSize,
-    lineHeight: 15,
+    lineHeight: kickerLineH,
     fontWeight: 700,
     fontFamily: 'mono',
     fill: theme.accent,
     textAnchor: 'start',
     letterSpacing: 0.8,
   };
-  cursorY += mode === 'mobile' ? 20 : 17;
+  cursorY += kickerLines.length * kickerLineH + (mode === 'mobile' ? 5 : 2);
 
   const titleSize = mode === 'mobile' ? 19 : 22;
   const titleLineH = mode === 'mobile' ? 25 : 28;
@@ -589,8 +643,8 @@ export function computeHouseLayout(spec: HouseSpec, options: CompileOptions = {}
 
   // Roof band
   const roofPadX = mode === 'mobile' ? 14 : 22;
-  const roofPadTop = mode === 'mobile' ? 14 : 10;
-  const roofPadBottom = mode === 'mobile' ? 14 : 10;
+  const roofPadTop = mode === 'mobile' ? 14 : 11;
+  const roofPadBottom = mode === 'mobile' ? 14 : 11;
   const roofAccentBarHeight = 4;
   const roofEyebrowSize = mode === 'mobile' ? 10.5 : 11;
   const roofGoalSize = mode === 'mobile' ? 13.5 : 15;
@@ -624,9 +678,9 @@ export function computeHouseLayout(spec: HouseSpec, options: CompileOptions = {}
     fill: theme.ink,
     textAnchor: 'middle',
   };
-  const roofH = Math.ceil(
-    roofAccentBarHeight + roofPadTop + 18 + roofGoalLines.length * roofGoalLineH + roofPadBottom - 4,
-  );
+  const roofVisualBottom =
+    roofGoalText.y + (roofGoalLines.length - 1) * roofGoalLineH + roofGoalSize * 0.25;
+  const roofH = Math.ceil(roofVisualBottom - roofY + roofPadBottom);
   cursorY = roofY + roofH + 11;
 
   // Body & Rails
@@ -770,8 +824,8 @@ export function computeHouseLayout(spec: HouseSpec, options: CompileOptions = {}
   // Bottom invariant band
   const bottomY = cursorY;
   const bottomPadX = mode === 'mobile' ? 14 : 22;
-  const bottomPadTop = mode === 'mobile' ? 13 : 11;
-  const bottomPadBottom = mode === 'mobile' ? 13 : 11;
+  const bottomPadTop = mode === 'mobile' ? 14 : 13;
+  const bottomPadBottom = mode === 'mobile' ? 16 : 15;
   const bottomInnerW = contentW - 2 * bottomPadX;
 
   const bottomEyebrowSize = mode === 'mobile' ? 10.5 : 10.5;
@@ -813,7 +867,7 @@ export function computeHouseLayout(spec: HouseSpec, options: CompileOptions = {}
   if (spec.bottomBar.note) {
     const noteSize = mode === 'mobile' ? 11.5 : 11.5;
     const noteLineH = 16.5;
-    const noteLines = wrapTextLines(spec.bottomBar.note, bottomInnerW, {
+    const noteLines = wrapTextLines(spec.bottomBar.note, bottomInnerW * 0.94, {
       fontSize: noteSize,
       fontWeight: 400,
     });
@@ -832,8 +886,13 @@ export function computeHouseLayout(spec: HouseSpec, options: CompileOptions = {}
     bottomCursor += noteLines.length * noteLineH;
   }
 
-  const bottomH = Math.ceil(bottomCursor - bottomY + bottomPadBottom - 3);
-  const totalHeight = Math.ceil(bottomY + bottomH + (mode === 'mobile' ? 18 : 18));
+  const lastBottomBlock = noteText ?? invariantText;
+  const lastVisualBottom =
+    lastBottomBlock.y +
+    (lastBottomBlock.lines.length - 1) * lastBottomBlock.lineHeight +
+    lastBottomBlock.fontSize * 0.25;
+  const bottomH = Math.ceil(lastVisualBottom - bottomY + bottomPadBottom);
+  const totalHeight = Math.ceil(bottomY + bottomH + 18);
 
   return {
     id: spec.id,
