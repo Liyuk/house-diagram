@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.18.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit and CLI tests
+        run: npm test
+
+      - name: Build TypeScript package
+        run: npm run build
+
+      - name: Build static playground bundle and verify freshness
+        run: |
+          npm run build:demo
+          git diff --exit-code docs/playground.js
+
+      - name: CLI compile & lint smoke check
+        run: |
+          for spec in examples/*.house.yaml; do
+            node bin/house-diagram.mjs compile "$spec" --mobile --lint --strict -o /tmp/ci-mobile.svg
+            node bin/house-diagram.mjs compile "$spec" --lint --strict -o /tmp/ci-desktop.svg
+          done
+          node bin/house-diagram.mjs compare examples/multi-domain-commerce.zh.house.yaml examples/multi-domain-commerce.house.yaml
+          node bin/house-diagram.mjs compare examples/ai-gateway.zh.house.yaml examples/ai-gateway.house.yaml

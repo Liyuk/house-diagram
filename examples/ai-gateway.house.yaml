@@ -1,0 +1,84 @@
+id: ai-gateway
+kicker: CAPABILITY HOUSE · AGENT INFRASTRUCTURE
+title: AI Gateway & Quota Router
+subtitle: Policy-first turn routing separated from native provider transport
+locale: en
+theme: blueprint-slate
+roof:
+  label: DESIGN GOAL
+  goal: Route agent and user turns across model providers while keeping spend, safety, and fallback governable
+leftRail:
+  id: callers
+  title: Caller Surfaces
+  subtitle: Incoming turn traffic
+  items:
+    - Interactive Coding Agents
+    - Automated Eval Runners
+    - CI Review Workers
+    - Interactive Chat Clients
+layers:
+  - id: routing-policy
+    title: Routing & Decision Policy
+    subtitle: Pure selection layer for source priority and task profiles
+    modules:
+      - id: source-priority
+        title: Source Priority
+        items: [subscription tier, free pool, explicit paid opt-in]
+      - id: task-profile
+        title: Task Profile Matcher
+        accent: true
+        items: [coding vs hard-coding, first-match rules, reasoning budget]
+      - id: fallback-chain
+        title: Forward-Only Fallback
+        items: [cooldown skip, capability check, no downgrade loop]
+  - id: guardrails
+    title: Guardrails & Quota Control
+    subtitle: Hard operational limits enforced before dispatch
+    modules:
+      - id: spend-caps
+        title: Spend & Token Caps
+        items: [per-turn ceiling, daily budget, manual emergency lock]
+      - id: rate-gates
+        title: Cooldown & Concurrency
+        items: [429 backoff window, slot limit, burst guard]
+      - id: policy-filters
+        title: Safety & Redaction
+        items: [secret scrubbing, host allowlist, audit tags]
+  - id: adaptation
+    title: Provider Adaptation
+    subtitle: Native runtime handles transport without altering policy
+    modules:
+      - id: catalog-check
+        title: Model Catalog Guard
+        items: [native validation, capability flags, context window]
+      - id: transport
+        title: Transport & Retry
+        items: [stream framing, adapter retry, context compaction]
+      - id: credentials
+        title: Credential Isolation
+        items: [scoped tokens, host proxy swap, zero prompt leak]
+  - id: ledger
+    title: Telemetry & Decision Ledger
+    subtitle: Auditable evidence for every turn
+    modules:
+      - id: decision-trace
+        title: Per-Turn Decision Identity
+        items: [chosen source, reason code, fallback path]
+      - id: usage-ledger
+        title: Token & Cost Ledger
+        items: [actual spend, cache hits, quota snapshot]
+      - id: health-probes
+        title: Provider Health
+        items: [latency p95, error burst, recovery probe]
+rightRail:
+  id: invariants-rail
+  title: Operational Bounds
+  subtitle: Non-negotiable guardrails
+  items:
+    - Paid sources require explicit opt-in
+    - Emergency pools never auto-route
+    - Router never mutates provider payloads
+    - Every fallback leaves a reason code
+bottomBar:
+  label: ARCHITECTURAL INVARIANT
+  invariant: The router decides source, model, and reasoning effort per turn; native transport owns retries and context compaction without overriding routing policy.

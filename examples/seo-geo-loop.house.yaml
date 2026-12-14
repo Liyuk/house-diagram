@@ -1,0 +1,72 @@
+id: seo-geo-loop
+kicker: SEARCH ENGINEERING · EVIDENCE LOOP
+title: SEO to GEO Evidence Loop
+subtitle: Observable search growth governed by human editorial review
+locale: en
+theme: high-contrast
+roof:
+  label: DESIGN GOAL
+  goal: Turn search impressions and AI citations into verifiable site improvements without chasing vanity traffic
+leftRail:
+  id: external-signals
+  title: Observed Signals
+  subtitle: Grounded telemetry sources
+  items:
+    - Search Console query tables
+    - Crawl & index status logs
+    - AI engine citation snapshots
+    - Zero-result site searches
+layers:
+  - id: collection
+    title: Signal Collection & Normalization
+    subtitle: Capture query and index observations locally
+    modules:
+      - id: gsc-ingest
+        title: Search Signal Ingest
+        items: [impressions, CTR deltas, locale split]
+      - id: content-inventory
+        title: Content Inventory
+        items: [canonical URLs, primaryQuery, tag map]
+  - id: triage
+    title: Gap & Cannibalization Triage
+    subtitle: Diagnose reader needs before touching prose
+    modules:
+      - id: intent-match
+        title: Intent Mapping
+        accent: true
+        items: [unanswered queries, thin sections, locale mismatch]
+      - id: overlap-audit
+        title: Cannibalization Check
+        items: [duplicate targets, internal link gaps, seoTitle budget]
+  - id: editorial
+    title: Editorial Judgment & Bilingual Parity
+    subtitle: Human-owned improvements with strict evidence rules
+    modules:
+      - id: prose-revision
+        title: Evidence-Backed Revision
+        items: [answer real need, verify facts, reject fluff]
+      - id: bilingual-sync
+        title: Bilingual Sync
+        items: [zh/en structural parity, Xindaya review, localized queries]
+  - id: verification
+    title: Static Build & Quality Gates
+    subtitle: Automated release gates before deploy
+    modules:
+      - id: static-gates
+        title: Content & Link Audits
+        items: [schema check, 60-col title gate, dead-link scan]
+      - id: post-deploy
+        title: Live Origin Verify
+        items: [headers, cache rules, browser smoke]
+rightRail:
+  id: editorial-bounds
+  title: Editorial Guardrails
+  subtitle: Explicit automation limits
+  items:
+    - Scripts never auto-publish
+    - Zero invented search volume
+    - Search titles <= 60 columns
+    - Reject off-expertise trends
+bottomBar:
+  label: ARCHITECTURAL INVARIANT
+  invariant: Signal reports inform human editorial decisions as diagnostic evidence; automation never generates unreviewed prose or flips draft status to publish.

@@ -1,0 +1,89 @@
+id: multi-domain-commerce
+kicker: 能力屋全景 · 平台架构
+title: 多域电商平台能力架构
+subtitle: 按职责与治理边界切分可复用核心与本地差异
+locale: zh-CN
+theme: editorial-paper
+roof:
+  label: 设计目标
+  goal: 复用稳定的核心交易能力，同时保持多国家与多渠道差异可控可治理
+leftRail:
+  id: channels-entry
+  title: 入口上下文
+  subtitle: 业务流量来源
+  items:
+    - Web 与移动端商城
+    - 合作方结账接口
+    - 线下门店 POS 终端
+    - 订阅自动续费入口
+layers:
+  - id: orchestration
+    title: 体验与策略编排层
+    subtitle: 承载渠道与区域差异，不复制底层交易逻辑
+    modules:
+      - id: channel-composer
+        title: 渠道页面编排
+        badge: EDGE
+        items: [展示槽位, 本地化文案, 灰度开关]
+      - id: pricing-policy
+        title: 定价与税费策略
+        items: [促销规则, 区域税率, 币种舍入]
+      - id: checkout-flow
+        title: 结账流程编排
+        items: [步骤顺序, 支付方式, 风控校验]
+  - id: capabilities
+    title: 核心交易能力层
+    subtitle: 跨国家复用的领域服务
+    modules:
+      - id: catalog
+        title: 商品目录
+        items: [售卖单元, 组合商品, 可售状态]
+      - id: inventory
+        title: 库存服务
+        items: [库存预占, 安全库存, 仓网分配]
+      - id: orders
+        title: 订单服务
+        accent: true
+        items: [购物车, 状态机, 履约协同]
+      - id: entitlements
+        title: 权益与履约
+        items: [权益发放, 有效期, 退款回收]
+  - id: facts
+    title: 领域事实与账本层
+    subtitle: 严格归属单一领域的权威事实来源
+    modules:
+      - id: item-master
+        title: 商品主数据
+        items: [标准 SKU 编码, 规格版本, 生命周期]
+      - id: stock-ledger
+        title: 库存流水账本
+        items: [追加式变动, 批次审计, 对账]
+      - id: order-events
+        title: 订单事件日志
+        items: [不可变流转, 幂等键]
+  - id: foundations
+    title: 平台基础设施层
+    subtitle: 跨领域共享的运行时底座
+    modules:
+      - id: identity
+        title: 身份与租户上下文
+        items: [市场隔离, 鉴权声明, 权限控制]
+      - id: event-bus
+        title: 事件总线与发件箱
+        items: [事务投递, 回放, 死信队列]
+      - id: observability
+        title: 审计与可观测性
+        items: [链路追踪, 指标告警, 对账校验]
+rightRail:
+  id: governance
+  title: 治理与约束
+  subtitle: 守住本地扩展边界
+  items:
+    - 策略 Schema 版本化
+    - 严格的租户与市场隔离
+    - 扩展点契约回归测试
+    - 禁止跨领域直写账本
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 各市场可以配置展示形式与准入策略，但绝不允许分叉订单状态机，也不能越权写入其他领域的事实账本。
+  note: 区域新能力先落在编排层验证，只有两个以上市场收敛后才下沉为核心能力。

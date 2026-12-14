@@ -1,0 +1,75 @@
+id: incentive-ledger
+kicker: ECONOMIC SYSTEM · AUDITABLE SETTLEMENT
+title: Contributor Incentive Ledger
+subtitle: Double-entry reward accounting isolated from payout execution
+locale: en
+theme: dark-studio
+roof:
+  label: DESIGN GOAL
+  goal: Reward measurable contributions fairly while keeping accrual rules, fraud holds, and clawbacks auditable
+leftRail:
+  id: event-inputs
+  title: Qualifying Events
+  subtitle: Signed contribution proofs
+  items:
+    - Accepted solution answers
+    - Verified peer code reviews
+    - Reproducible bug reports
+    - Cited technical references
+layers:
+  - id: attribution
+    title: Eligibility & Attribution
+    subtitle: Validate event authenticity before calculating rewards
+    modules:
+      - id: provenance
+        title: Event Provenance
+        items: [signed actor ID, source hash, deduplication]
+      - id: quality-score
+        title: Quality & Conflict Check
+        items: [self-vote filter, ring detection, decay weight]
+  - id: rules
+    title: Reward Policy & Budget Engine
+    subtitle: Deterministic accrual rules bounded by period caps
+    modules:
+      - id: budget-pool
+        title: Pool & Cap Control
+        items: [epoch budget, per-user cap, reserve ratio]
+      - id: vesting
+        title: Holdback & Vesting
+        accent: true
+        items: [challenge window, staged unlock, dispute freeze]
+  - id: double-entry
+    title: Immutable Double-Entry Ledger
+    subtitle: Append-only accounting source of truth
+    modules:
+      - id: accruals
+        title: Accrual Postings
+        items: [pending credit, policy version ref, idempotent key]
+      - id: reversals
+        title: Clawbacks & Adjustments
+        items: [compensating entry, reason code, lineage link]
+      - id: balances
+        title: Balance Snapshots
+        items: [available, held, settled totals]
+  - id: payout
+    title: Settlement & Compliance
+    subtitle: External disbursement gated by ledger invariants
+    modules:
+      - id: payout-batch
+        title: Payout Batches
+        items: [clearing batch, bank/rail adapter, receipt lock]
+      - id: compliance
+        title: Tax & Dispute Review
+        items: [KYC threshold, audit export, appeal trail]
+rightRail:
+  id: risk-controls
+  title: Accounting Bounds
+  subtitle: Fraud & audit invariants
+  items:
+    - Idempotent event posting
+    - Closed epochs are read-only
+    - No silent balance edits
+    - Clawbacks post reverse entries
+bottomBar:
+  label: ARCHITECTURAL INVARIANT
+  invariant: Every spendable balance equals the exact sum of immutable ledger entries; policy changes apply forward-only to new accruals and never rewrite settled history.

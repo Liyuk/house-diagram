@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="broken-title">
+  <title id="broken-title">Broken AI-Generated Architecture SVG Sample</title>
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap');
+      .node-name { fill: #2d3142; font-size: 13px; font-weight: 600; text-anchor: middle; }
+      .sub-muted { fill: #b0b7c3; font-size: 9px; font-family: sans-serif; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="960" height="540" fill="#f5f5f5"/>
+
+  <text x="44" y="48" fill="#1f2430" font-size="22" font-weight="700" font-family="sans-serif">Comment System Architecture (Unlinted AI Output)</text>
+  <rect x="44" y="72" width="872" height="58" rx="6" fill="#bf4520" fill-opacity="0.08" stroke="#bf4520" stroke-width="1"/>
+  <text x="480" y="106" fill="#2d3142" font-size="14" font-weight="600" text-anchor="middle" font-family="sans-serif">System Architecture</text>
+
+  <!-- Card 01: Header starts at x=98 and spills past right edge x=248 -->
+  <rect x="44" y="180" width="204" height="150" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <rect x="58" y="196" width="28" height="20" rx="3" fill="#e2e8f0"/>
+  <text x="72" y="210" fill="#334155" font-size="10" font-weight="600" text-anchor="middle" font-family="monospace">01</text>
+  <text x="98" y="211" fill="#1f2430" font-size="13" font-weight="600" font-family="sans-serif">Expression and submission</text>
+  <text x="58" y="254" class="sub-muted">Text / media / low-contrast caption</text>
+
+  <!-- Card 02: Header overflows + mixed CJK/Ambiguous-Width overflows -->
+  <rect x="264" y="180" width="204" height="150" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <rect x="278" y="196" width="28" height="20" rx="3" fill="#e2e8f0"/>
+  <text x="292" y="210" fill="#334155" font-size="10" font-weight="600" text-anchor="middle" font-family="monospace">02</text>
+  <text x="318" y="211" fill="#1f2430" font-size="13" font-weight="600" font-family="sans-serif">Conversation &amp; co-creation</text>
+  <text x="276" y="260" fill="#475569" font-size="12" font-family="sans-serif">同步→校验—归档与恢复「全链路」</text>
+
+  <!-- Card 03: Overlaps Card 02 (x=445 < 468) + CSS selector typo .node-name-name -->
+  <rect x="445" y="194" width="204" height="150" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="547" y="226" class="node-name-name">Discovery &amp; Ranking</text>
+  <path d="M 649 268 L 682 268" stroke="#475569" stroke-width="1.5" marker-end="url(#missing-arrow)"/>
+
+  <!-- Card 04: Multi-line <tspan> dy="8" vertical collapse -->
+  <rect x="688" y="180" width="212" height="150" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="704" y="218" fill="#1f2430" font-size="13" font-weight="600" font-family="sans-serif">
+    <tspan x="704">Governance &amp; Trust</tspan>
+    <tspan x="704" dy="8">Anti-abuse &amp; Appeals</tspan>
+  </text>
+
+  <!-- Bottom band -->
+  <rect x="44" y="400" width="872" height="72" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="64" y="440" fill="#475569" font-size="10" font-family="sans-serif">9px/10px poster labels shrink to ~3.5px on a 375px phone screen without mobile reflow.</text>
+</svg>

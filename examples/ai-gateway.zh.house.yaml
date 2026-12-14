@@ -1,0 +1,84 @@
+id: ai-gateway
+kicker: 能力屋全景 · 智能体基础设施
+title: AI 网关与配额路由系统
+subtitle: 纯策略路由层与底层传输适配器解耦
+locale: zh-CN
+theme: blueprint-slate
+roof:
+  label: 设计目标
+  goal: 在多模型与多配额来源间调度回合请求，同时保持成本、安全与降级路径可控可审计
+leftRail:
+  id: callers
+  title: 调用方入口
+  subtitle: 触发路由的请求源
+  items:
+    - 交互式编程智能体
+    - 离线评测流水线
+    - CI 自动评审任务
+    - 实时对话客户端
+layers:
+  - id: routing-policy
+    title: 路由与决策策略层
+    subtitle: 只决定来源优先级与任务画像匹配
+    modules:
+      - id: source-priority
+        title: 来源优先级策略
+        items: [订阅额度, 免费池, 显式付费授权]
+      - id: task-profile
+        title: 任务画像匹配
+        accent: true
+        items: [常规与高难任务, 首匹配关键词, 推理预算]
+      - id: fallback-chain
+        title: 单向降级链
+        items: [冷却跳过, 能力校验, 禁止回环重试]
+  - id: guardrails
+    title: 护栏与配额控制层
+    subtitle: 派发前必须满足的硬性边界
+    modules:
+      - id: spend-caps
+        title: 费用与 Token 上限
+        items: [单回合封顶, 日预算, 应急池手动锁]
+      - id: rate-gates
+        title: 冷却与并发控制
+        items: [429 退避窗口, 并发槽位, 突发限流]
+      - id: policy-filters
+        title: 安全与脱敏规则
+        items: [密钥擦除, 域名白名单, 审计标签]
+  - id: adaptation
+    title: 模型供应适配层
+    subtitle: 原生运行时负责传输但不越权改写路由
+    modules:
+      - id: catalog-check
+        title: 原生模型目录校验
+        items: [可用性校验, 能力标记, 上下文窗口]
+      - id: transport
+        title: 传输与重试适配
+        items: [流式帧解析, 传输重试, 上下文压缩]
+      - id: credentials
+        title: 凭据隔离层
+        items: [最小权限令牌, 代理交换, 零泄露]
+  - id: ledger
+    title: 可观测与决策账本层
+    subtitle: 为每次请求留下可核验轨迹
+    modules:
+      - id: decision-trace
+        title: 单回合决策身份
+        items: [选中来源, 决策原因码, 降级轨迹]
+      - id: usage-ledger
+        title: 消耗与成本账本
+        items: [真实开销, 缓存命中, 配额快照]
+      - id: health-probes
+        title: 供应商健康探测
+        items: [P95 延迟, 错误突增, 恢复探针]
+rightRail:
+  id: invariants-rail
+  title: 运行约束
+  subtitle: 不可越过的工程红线
+  items:
+    - 付费池必须显式开启
+    - 应急池永不自动切换
+    - 路由层不篡改消息载荷
+    - 每次降级必留原因码
+bottomBar:
+  label: 架构边界与不变量
+  invariant: 路由层只负责每回合选择供应源、模型与推理强度；底层适配器负责重试与上下文压缩，但绝不越权改写路由策略。

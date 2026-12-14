@@ -1,0 +1,89 @@
+id: multi-domain-commerce
+kicker: CAPABILITY HOUSE · PLATFORM ARCHITECTURE
+title: Multi-Domain Commerce Platform
+subtitle: Shared commerce core partitioned by responsibility and governance boundary
+locale: en
+theme: editorial-paper
+roof:
+  label: DESIGN GOAL
+  goal: Reuse stable commerce capabilities while keeping country and channel differences governable
+leftRail:
+  id: channels-entry
+  title: Entry Contexts
+  subtitle: Where traffic arrives
+  items:
+    - Web & Mobile Storefront
+    - Partner Checkout API
+    - Point-of-Sale Terminal
+    - Subscription Renewals
+layers:
+  - id: orchestration
+    title: Experience & Policy Orchestration
+    subtitle: Channel rules and market overrides without duplicating transactions
+    modules:
+      - id: channel-composer
+        title: Channel Composer
+        badge: EDGE
+        items: [layout slots, localized copy, feature flags]
+      - id: pricing-policy
+        title: Pricing & Tax Policy
+        items: [promotions, regional tax, currency rounding]
+      - id: checkout-flow
+        title: Checkout Flow
+        items: [step ordering, payment methods, risk checks]
+  - id: capabilities
+    title: Core Commerce Capabilities
+    subtitle: Reusable domain services shared across markets
+    modules:
+      - id: catalog
+        title: Catalog
+        items: [offers, bundles, availability]
+      - id: inventory
+        title: Inventory
+        items: [reservations, safety stock, warehouses]
+      - id: orders
+        title: Orders
+        accent: true
+        items: [cart, state machine, fulfillment]
+      - id: entitlements
+        title: Entitlements
+        items: [grants, expirations, refunds]
+  - id: facts
+    title: Domain Facts & Ledger
+    subtitle: Single source of truth owned strictly per bounded domain
+    modules:
+      - id: item-master
+        title: Item Master
+        items: [SKU canonical IDs, variants, lifecycle]
+      - id: stock-ledger
+        title: Stock Ledger
+        items: [append-only moves, lot audit, reconciliation]
+      - id: order-events
+        title: Order Event Log
+        items: [immutable transitions, idempotency keys]
+  - id: foundations
+    title: Platform Foundations
+    subtitle: Cross-cutting runtime infrastructure
+    modules:
+      - id: identity
+        title: Identity & Tenant
+        items: [market scope, auth claims, ACLs]
+      - id: event-bus
+        title: Event Bus & Outbox
+        items: [transactional emit, replay, dead-letter]
+      - id: observability
+        title: Audit & Telemetry
+        items: [traces, SLO alerts, reconciliation]
+rightRail:
+  id: governance
+  title: Governance Bounds
+  subtitle: Keeps local extensions safe
+  items:
+    - Versioned policy schemas
+    - Strict tenant & market isolation
+    - Contract tests per extension
+    - No direct cross-domain writes
+bottomBar:
+  label: ARCHITECTURAL INVARIANT
+  invariant: Local markets may configure presentation and eligibility policy, and they stop short of forking order state machines or writing another domain's ledger facts.
+  note: New country capabilities enter at the orchestration layer first and promote to core only after two markets converge.

@@ -1,0 +1,62 @@
+id: comment-101
+kicker: PRODUCT DESIGN · CAPABILITY MAP
+title: Comment 101 Product Architecture
+subtitle: Modular comment capabilities bounded by moderation cost and trust
+locale: en
+theme: warm-stone
+roof:
+  label: PRODUCT GOAL
+  goal: Help users express views and discover reusable answers without overwhelming moderation or creator load
+leftRail:
+  id: entry-surfaces
+  title: Entry Surfaces
+  subtitle: Article & topic contexts
+  items:
+    - Long-form essay threads
+    - Q&A help panels
+    - Media review notes
+    - Product changelog replies
+layers:
+  - id: expression
+    title: Expression & Co-Creation
+    subtitle: Low-friction contribution and author dialogue
+    modules:
+      - id: submission
+        title: Expression & Submission
+        items: [text & media, structured questions, corrections]
+      - id: conversation
+        title: Conversation & Co-Creation
+        accent: true
+        items: [nested replies, votes, author cite & pin]
+  - id: discovery
+    title: Discovery & Decision Support
+    subtitle: Turning raw threads into scannable answers
+    modules:
+      - id: ranking
+        title: Ranking & Views
+        items: [newest, helpful votes, Q&A resolved first]
+      - id: synthesis
+        title: Filtering & Summaries
+        items: [topic tags, author highlights, thread collapse]
+  - id: retention
+    title: Contribution & Return
+    subtitle: Closing the loop for contributors and readers
+    modules:
+      - id: recognition
+        title: Recognition & Tasks
+        items: [helpful badges, accepted answers, contributor level]
+      - id: subscriptions
+        title: Saved Items & Follow
+        items: [bookmark answer, thread alerts, digest]
+rightRail:
+  id: trust-governance
+  title: Trust & Governance
+  subtitle: Applied across every layer
+  items:
+    - Visibility & appeal states
+    - Anti-abuse & spam defense
+    - Incentive disclosure rules
+    - Author & reader permissions
+bottomBar:
+  label: ARCHITECTURAL INVARIANT
+  invariant: Let each business surface select only the comment capabilities it needs while feeding resolution rate, creator workload, and community trust back into policy.
