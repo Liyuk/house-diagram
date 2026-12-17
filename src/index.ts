@@ -20,6 +20,12 @@ export { compileHouseToSvg, renderHouseSvgFromLayout } from './compiler/svg-emit
 export { compileHouseToMermaid } from './compiler/mermaid-emitter.ts';
 export * from './linter/types.ts';
 export { lintSvg } from './linter/engine.ts';
+export {
+  extractHouseSpecFromSvg,
+  type ExtractHouseSpecOptions,
+  type ExtractHouseSpecResult,
+  type RepairSummary,
+} from './linter/repair.ts';
 export { parseSvgDocument } from './linter/svg-parser.ts';
 export { contrastRatio, parseCssColor } from './linter/contrast.ts';
 export { BUILTIN_EXAMPLES, BROKEN_AI_SVG_SAMPLE, getBuiltinExample } from './examples/catalog.ts';

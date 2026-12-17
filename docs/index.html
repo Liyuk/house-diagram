@@ -518,6 +518,86 @@
         gap: 8px;
       }
 
+      .repair-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 12px;
+        background: var(--accent-soft);
+        border-bottom: 1px solid #ecc6b8;
+      }
+
+      .repair-bar-note {
+        font-size: 12px;
+        color: var(--ink);
+        flex: 1 1 220px;
+      }
+
+      .compare-repair-banner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 12px;
+        margin-bottom: 10px;
+        background: var(--accent-soft);
+        border: 1px solid #ecc6b8;
+        border-radius: 8px;
+      }
+
+      .compare-repair-hint {
+        font-size: 12.5px;
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      .btn-repair {
+        font-weight: 700;
+        padding: 6px 12px;
+        box-shadow: 0 1px 2px rgba(166, 58, 25, 0.18);
+        white-space: nowrap;
+      }
+
+      .btn-repair:hover {
+        filter: brightness(1.06);
+      }
+
+      .toast-banner {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 50;
+        max-width: min(480px, calc(100vw - 32px));
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        background: var(--ok-bg);
+        color: var(--ok-ink);
+        border: 1px solid var(--ok-border);
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .toast-banner[hidden] {
+        display: none;
+      }
+
+      .toast-close {
+        background: transparent;
+        border: none;
+        color: var(--ok-ink);
+        font-size: 16px;
+        line-height: 1;
+        padding: 2px 6px;
+        margin-left: auto;
+      }
+
       @media (max-width: 980px) {
         .workspace {
           grid-template-columns: 1fr;
@@ -537,7 +617,7 @@
     <header class="topbar">
       <div class="brand">
         <h1>house-diagram</h1>
-        <span id="brand-kicker" class="brand-kicker">v1.1.0 · ZERO-SERVER</span>
+        <span id="brand-kicker" class="brand-kicker">v1.2.0 · ZERO-SERVER</span>
         <span id="brand-sub" class="brand-sub">Goal-Driven Capability House Compiler &amp; Visual SVG Linter</span>
       </div>
 
@@ -584,6 +664,10 @@
         </div>
 
         <div id="raw-svg-wrap" class="editor-area" hidden>
+          <div class="repair-bar">
+            <span id="raw-svg-repair-hint" class="repair-bar-note">Rescue structure &amp; labels from this raw SVG into a 0-error editable House spec.</span>
+            <button id="btn-repair-svg" type="button" class="btn-accent btn-repair">Convert Broken SVG → Clean House Spec</button>
+          </div>
           <label class="sr-only" for="raw-svg-editor">Raw SVG Input for Standalone Linter</label>
           <textarea id="raw-svg-editor" class="code-input" spellcheck="false"></textarea>
           <div class="editor-note">
@@ -623,6 +707,10 @@
         </div>
 
         <div id="pane-compare" class="preview-body" hidden>
+          <div class="compare-repair-banner">
+            <span id="compare-repair-hint" class="compare-repair-hint">Turn the broken AI SVG on the left into a live, editable 0-error House YAML spec:</span>
+            <button id="btn-repair-svg-compare" type="button" class="btn-accent btn-repair">Convert Broken SVG → Clean House Spec</button>
+          </div>
           <div class="compare-grid">
             <div class="compare-col">
               <h2>
@@ -652,6 +740,11 @@
         </div>
       </section>
     </main>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden>
+      <span id="toast-text"></span>
+      <button id="toast-close" type="button" class="toast-close" aria-label="Dismiss notification">&times;</button>
+    </div>
 
     <script src="./playground.js"></script>
   </body>

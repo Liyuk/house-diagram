@@ -6,6 +6,7 @@ import { VALID_THEMES, type HouseSpec, type ThemeId } from '../dsl/types.ts';
 import { compareSpecs, validateHouseSemantics } from '../dsl/validator.ts';
 import { BROKEN_AI_SVG_SAMPLE, BUILTIN_EXAMPLES, getBuiltinExample } from '../examples/catalog.ts';
 import { lintSvg } from '../linter/engine.ts';
+import { extractHouseSpecFromSvg } from '../linter/repair.ts';
 import type { Box, LintDiagnostic, LintReport } from '../linter/types.ts';
 
 type InputTab = 'spec' | 'raw-svg';
@@ -39,7 +40,7 @@ const THEME_LABELS_ZH: Record<ThemeId, string> = {
 const UI_COPY = {
   en: {
     pageTitle: 'house-diagram — Goal-Driven Capability House Compiler & Visual SVG Linter',
-    brandKicker: 'v1.1.0 · ZERO-SERVER',
+    brandKicker: 'v1.2.0 · ZERO-SERVER',
     brandSub: 'Goal-Driven Capability House Compiler & Visual SVG Linter',
     themeFromSpec: 'Theme: From Spec',
     viewportDesktop: 'Desktop 1080px',
@@ -50,6 +51,12 @@ const UI_COPY = {
     resetBrokenSvg: 'Load Broken AI SVG',
     specEditorNote: 'Enforces tension-carrying roof goal, 3–5 layers, 2–5 modules, rail omission & invariant.',
     rawSvgNote: 'Paste any raw SVG (AI-generated or hand-drawn) to audit overflow, overlap, CSS typos & 375px legibility.',
+    rawSvgRepairHint: 'Rescue structure & labels from this raw SVG into a 0-error editable House spec.',
+    compareRepairHint: 'Turn the broken AI SVG on the left into a live, editable 0-error House YAML spec:',
+    repairSvgBtn: 'Convert Broken SVG → Clean House Spec',
+    repairToast: (beforeErr: number, afterErr: number, rescued: number, flagged: number) =>
+      `Converted Broken SVG → Clean House Spec: ${beforeErr} errors -> ${afterErr} errors (${rescued} rescued · ${flagged} flagged)`,
+    customStructurePill: (layers: number, modules: number) => `Repaired Spec (${layers} layers · ${modules} modules)`,
     tabPreview: 'Rendered SVG',
     tabCompare: 'Broken AI SVG vs Clean',
     tabMermaid: 'Mermaid',
@@ -96,7 +103,7 @@ const UI_COPY = {
   },
   zh: {
     pageTitle: 'house-diagram — 目标驱动能力屋架构图编译器与独立 SVG 视觉校验器',
-    brandKicker: 'v1.1.0 · 零服务端',
+    brandKicker: 'v1.2.0 · 零服务端',
     brandSub: '目标驱动能力屋编译器与独立 SVG 视觉校验器',
     themeFromSpec: '主题：跟随规范',
     viewportDesktop: '桌面 1080px',
@@ -107,6 +114,12 @@ const UI_COPY = {
     resetBrokenSvg: '载入缺陷 AI SVG',
     specEditorNote: '强制校验含张力的屋顶目标、3–5 职责层、2–5 模块、空侧栏省略与底部不变量。',
     rawSvgNote: '粘贴任意原始 SVG（AI 生成或手绘）即可审计文字溢出、盒体碰撞、CSS 拼写与 375px 可读性。',
+    rawSvgRepairHint: '从当前原始 SVG 中抢救结构与文案，一键生成 0 错误可编辑能力屋 YAML 规范。',
+    compareRepairHint: '将左侧缺陷 AI SVG 一键转为可实时编辑的 0 错误能力屋 YAML 规范：',
+    repairSvgBtn: '一键转为可编译 House YAML',
+    repairToast: (beforeErr: number, afterErr: number, rescued: number, flagged: number) =>
+      `已将缺陷 SVG 转为洁净能力屋规范：${beforeErr} errors -> ${afterErr} errors（恢复 ${rescued} 项 · 标记待补 ${flagged} 项）`,
+    customStructurePill: (layers: number, modules: number) => `已修复规范 (${layers} 层 · ${modules} 模块)`,
     tabPreview: '渲染 SVG',
     tabCompare: '缺陷 SVG vs 编译输出',
     tabMermaid: 'Mermaid 源码',
@@ -328,6 +341,20 @@ function initApp(): void {
   let lastCompiledSvg = '';
   let lastMermaid = '';
   let lastSpecId = initial.id;
+  let lastCompiledLintErrors = 0;
+  let toastTimer: number | undefined;
+
+  const showToast = (message: string) => {
+    const banner = el('toast-banner');
+    el('toast-text').textContent = message;
+    banner.hidden = false;
+    if (toastTimer !== undefined) {
+      window.clearTimeout(toastTimer);
+    }
+    toastTimer = window.setTimeout(() => {
+      banner.hidden = true;
+    }, 6500);
+  };
 
   const applyChromeCopy = () => {
     const copy = UI_COPY[state.locale];
@@ -343,6 +370,10 @@ function initApp(): void {
     el('reset-broken-svg').textContent = copy.resetBrokenSvg;
     el('spec-editor-note').textContent = copy.specEditorNote;
     el('raw-svg-note').textContent = copy.rawSvgNote;
+    el('raw-svg-repair-hint').textContent = copy.rawSvgRepairHint;
+    el('compare-repair-hint').textContent = copy.compareRepairHint;
+    el('btn-repair-svg').textContent = copy.repairSvgBtn;
+    el('btn-repair-svg-compare').textContent = copy.repairSvgBtn;
     el('tab-preview').textContent = copy.tabPreview;
     el('tab-compare').textContent = copy.tabCompare;
     el('tab-mermaid').textContent = copy.tabMermaid;
@@ -417,7 +448,7 @@ function initApp(): void {
         rawFlags: parsed.rawFlags,
       });
 
-      if (example?.zhYaml) {
+      if (example?.zhYaml && compiledSpec.id === example.id) {
         const siblingSource = state.locale === 'zh' ? example.yaml : example.zhYaml;
         const siblingParsed = parseHouseSpec(siblingSource);
         if (siblingParsed.spec) {
@@ -426,11 +457,15 @@ function initApp(): void {
             ? copy.parityOk(parity.summary.layersLeft, parity.summary.modulesLeft)
             : copy.parityDrift(parity.diagnostics.length);
         }
+      } else {
+        const moduleTotal = compiledSpec.layers.reduce((sum, l) => sum + l.modules.length, 0);
+        parityNote = copy.customStructurePill(compiledSpec.layers.length, moduleTotal);
       }
     }
 
     lastCompiledSvg = compiledSvg;
     lastMermaid = compiledMermaid;
+    lastCompiledLintErrors = compiledLint?.summary.errors ?? semanticDiags.filter((d) => d.severity === 'error').length;
 
     // Raw SVG lint (for broken AI SVG or pasted SVG)
     const rawSvgLint = lintSvg(state.rawSvgText, { viewport: 'all' });
@@ -688,6 +723,37 @@ function initApp(): void {
     rawSvgTextarea.value = BROKEN_AI_SVG_SAMPLE;
     state.selectedDiagIndex = null;
     update();
+  });
+
+  const repairRawSvgToSpec = () => {
+    const extracted = extractHouseSpecFromSvg(
+      state.rawSvgText,
+      state.themeOverride !== 'spec' ? { theme: state.themeOverride } : {},
+    );
+    state.yamlText = extracted.yaml;
+    editorTextarea.value = extracted.yaml;
+    state.inputTab = 'spec';
+    state.previewTab = 'preview';
+    state.selectedDiagIndex = null;
+    update();
+    const copy = UI_COPY[state.locale];
+    showToast(
+      copy.repairToast(
+        extracted.repairSummary.beforeErrors,
+        lastCompiledLintErrors,
+        extracted.repairSummary.rescued.length,
+        extracted.repairSummary.flagged.length,
+      ),
+    );
+  };
+
+  el('btn-repair-svg').addEventListener('click', repairRawSvgToSpec);
+  el('btn-repair-svg-compare').addEventListener('click', repairRawSvgToSpec);
+  el('toast-close').addEventListener('click', () => {
+    el('toast-banner').hidden = true;
+    if (toastTimer !== undefined) {
+      window.clearTimeout(toastTimer);
+    }
   });
 
   el('btn-copy-svg').addEventListener('click', (e) => {

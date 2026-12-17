@@ -63,6 +63,40 @@ test('CLI supports init, check, compare, mermaid, compile --responsive --lint, a
     const brokenReport = JSON.parse(brokenRes.stdout);
     assert.equal(brokenReport.ok, false);
     assert.ok(brokenReport.summary.errors >= 5);
+
+    // Repair broken AI SVG into clean YAML + 0-error compiled SVG
+    const repairedYamlOut = path.join(work, 'repaired.house.yaml');
+    const repairedSvgOut = path.join(work, 'repaired.svg');
+    const repairJson = execFileSync(
+      process.execPath,
+      [
+        BIN,
+        'repair',
+        path.join(ROOT, 'examples/broken-ai-sample.svg'),
+        '-o',
+        repairedYamlOut,
+        '--compile',
+        repairedSvgOut,
+        '--responsive',
+        '--json',
+      ],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    const repairMeta = JSON.parse(repairJson);
+    assert.equal(repairMeta.ok, true);
+    assert.equal(repairMeta.beforeErrors, 23);
+    assert.equal(repairMeta.afterErrors, 0);
+    assert.ok(readFileSync(repairedYamlOut, 'utf8').includes('[ADD TENSION]'));
+    assert.ok(readFileSync(repairedSvgOut, 'utf8').includes('<svg'));
+    assert.ok(readFileSync(path.join(work, 'repaired.mobile.svg'), 'utf8').includes('viewBox="0 0 375'));
+
+    // Re-lint the compiled repaired SVG directly in strict desktop mode
+    const cleanLintOut = execFileSync(
+      process.execPath,
+      [BIN, 'lint', repairedSvgOut, '--spec', repairedYamlOut, '--viewport', 'desktop', '--strict', '--json'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    assert.equal(JSON.parse(cleanLintOut).ok, true);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

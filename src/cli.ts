@@ -7,6 +7,7 @@ import { VALID_THEMES, type HouseSpec, type SemanticDiagnostic, type ThemeId } f
 import { compareSpecs, validateHouseSemantics } from './dsl/validator.ts';
 import { BUILTIN_EXAMPLES, getBuiltinExample } from './examples/catalog.ts';
 import { lintSvg } from './linter/engine.ts';
+import { extractHouseSpecFromSvg } from './linter/repair.ts';
 import type { LintReport } from './linter/types.ts';
 
 function printHelp(): void {
@@ -15,6 +16,7 @@ function printHelp(): void {
 Usage:
   house-diagram compile <spec.yaml|json> [options]
   house-diagram lint <file.svg> [options]
+  house-diagram repair <broken.svg> [-o starter.house.yaml] [--compile <clean.svg>] [--json]
   house-diagram mermaid <spec.yaml|json> [-o out.mmd]
   house-diagram check <spec.yaml|json> [--strict] [--parity <sibling.yaml>] [--json]
   house-diagram compare <zh.house.yaml> <en.house.yaml> [--json]
@@ -40,6 +42,14 @@ Lint options:
   --strict                 Fail (exit 1) on warnings as well as errors
   --json                   Emit machine-readable JSON diagnostics
 
+Repair options:
+  -o, --out <file>         Write extracted starter .house.yaml (default: stdout)
+  --compile <clean.svg>    Compile the extracted spec into a clean 0-error House SVG
+  --mobile                 When paired with --compile, render 375px mobile reflow SVG
+  --responsive             When paired with --compile, also write .mobile.svg
+  --theme <name>           Override theme (${VALID_THEMES.join(' | ')})
+  --json                   Emit structured JSON result with repairSummary & lint counts
+
 Built-in examples for init:
   ${BUILTIN_EXAMPLES.map((ex) => `${ex.id} (${ex.label})`).join('\n  ')}`);
 }
@@ -58,6 +68,7 @@ function parseArgs(argv: string[]): ParsedArgs {
   const valueFlags = new Set([
     '-o',
     '--out',
+    '--compile',
     '--theme',
     '--width',
     '--mermaid',
@@ -420,6 +431,99 @@ export function runCli(argv: string[]): number {
         console.log(formatLintReportText(report, target));
       }
       return report.ok ? 0 : 1;
+    } catch (error) {
+      console.error((error as Error).message);
+      return 1;
+    }
+  }
+
+  if (command === 'repair') {
+    const target = positionals[0];
+    if (!target) {
+      console.error('Usage: house-diagram repair <broken.svg> [-o starter.house.yaml] [--compile <clean.svg>] [--json]');
+      return 2;
+    }
+    try {
+      let themeOverride: ThemeId | undefined;
+      if (typeof flags.theme === 'string') {
+        if (!(VALID_THEMES as readonly string[]).includes(flags.theme)) {
+          console.error(`Invalid theme "${flags.theme}". Expected: ${VALID_THEMES.join(', ')}`);
+          return 2;
+        }
+        themeOverride = flags.theme as ThemeId;
+      }
+
+      const svgSource = readFileSync(target, 'utf8');
+      const extracted = extractHouseSpecFromSvg(
+        svgSource,
+        themeOverride ? { theme: themeOverride } : {},
+      );
+
+      const mode = flags.mobile === true ? 'mobile' : 'desktop';
+      const width = typeof flags.width === 'string' ? Number(flags.width) : undefined;
+      const compiled = compileHouseToSvg(extracted.spec, {
+        mode,
+        ...(width && Number.isFinite(width) ? { width } : {}),
+      });
+      const afterLint = lintSvg(compiled.svg, {
+        viewport: mode === 'mobile' ? 'mobile' : 'desktop',
+        strict: true,
+        spec: extracted.spec,
+      });
+
+      let mobileOut: string | undefined;
+      if (typeof flags.compile === 'string') {
+        ensureParentDir(flags.compile);
+        writeFileSync(flags.compile, compiled.svg, 'utf8');
+        if (flags.responsive === true) {
+          const mobileSvg = compileHouseToSvg(extracted.spec, { mode: 'mobile' }).svg;
+          mobileOut = flags.compile.replace(/\.svg$/i, '') + '.mobile.svg';
+          writeFileSync(mobileOut, mobileSvg, 'utf8');
+        }
+      }
+
+      if (typeof flags.out === 'string') {
+        ensureParentDir(flags.out);
+        writeFileSync(flags.out, extracted.yaml, 'utf8');
+      }
+
+      if (asJson) {
+        console.log(
+          JSON.stringify(
+            {
+              ok: afterLint.ok,
+              ...(typeof flags.out === 'string' ? { out: flags.out } : {}),
+              ...(typeof flags.compile === 'string' ? { compileOut: flags.compile } : {}),
+              ...(mobileOut ? { mobileOut } : {}),
+              spec: extracted.spec,
+              yaml: extracted.yaml,
+              repairSummary: extracted.repairSummary,
+              beforeErrors: extracted.repairSummary.beforeErrors,
+              beforeWarnings: extracted.repairSummary.beforeWarnings,
+              afterErrors: afterLint.summary.errors,
+              afterWarnings: afterLint.summary.warnings,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        const summaryLines = [
+          `REPAIRED ${target} — ${extracted.repairSummary.beforeErrors} error(s) -> ${afterLint.summary.errors} error(s), ${extracted.repairSummary.beforeWarnings} warning(s) -> ${afterLint.summary.warnings} warning(s)`,
+          `  Rescued (${extracted.repairSummary.rescued.length}): ${extracted.repairSummary.rescued.join(' | ')}`,
+          `  Flagged (${extracted.repairSummary.flagged.length}): ${extracted.repairSummary.flagged.join(' | ') || 'none'}`,
+          ...(typeof flags.out === 'string' ? [`  Wrote starter spec -> ${flags.out}`] : []),
+          ...(typeof flags.compile === 'string' ? [`  Compiled clean SVG -> ${flags.compile}`] : []),
+          ...(mobileOut ? [`  Compiled mobile SVG -> ${mobileOut}`] : []),
+        ];
+        if (typeof flags.out === 'string') {
+          console.log(summaryLines.join('\n'));
+        } else {
+          console.error(summaryLines.join('\n'));
+          process.stdout.write(extracted.yaml);
+        }
+      }
+      return afterLint.ok ? 0 : 1;
     } catch (error) {
       console.error((error as Error).message);
       return 1;

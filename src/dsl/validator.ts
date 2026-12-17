@@ -6,7 +6,7 @@ import type {
   ValidationOptions,
 } from './types.ts';
 
-function normalizeTokens(input: string): string[] {
+export function normalizeTokens(input: string): string[] {
   const lower = input.toLowerCase();
   const matches = lower.match(/[a-z0-9]+|[\u4e00-\u9fff]/g);
   return matches ?? [];
@@ -98,14 +98,14 @@ function containsCjk(text: string): boolean {
   return /[\u2e80-\u9fff]/.test(text);
 }
 
-function hasGoalTension(goal: string): boolean {
+export function hasGoalTension(goal: string): boolean {
   if (containsCjk(goal)) {
     return TENSION_PATTERNS_ZH.some((re) => re.test(goal));
   }
   return TENSION_PATTERNS_EN.some((re) => re.test(goal));
 }
 
-function isRoofEchoingTitle(title: string, goal: string): boolean {
+export function isRoofEchoingTitle(title: string, goal: string): boolean {
   const normTitle = title.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const normGoal = goal.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   if (!normTitle || !normGoal) return false;

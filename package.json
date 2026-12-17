@@ -1,6 +1,6 @@
 {
   "name": "house-diagram",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Goal-driven capability house diagram DSL, deterministic CJK/Latin SVG compiler, standalone visual SVG linter (overflow/overlap/mobile), and AI coding-agent skill pack.",
   "type": "module",
   "bin": {
@@ -49,6 +49,9 @@
     "url": "git+https://github.com/Liyuk/house-diagram.git"
   },
   "homepage": "https://liyuk.github.io/house-diagram/",
+  "bugs": {
+    "url": "https://github.com/Liyuk/house-diagram/issues"
+  },
   "engines": {
     "node": ">=22.18.0"
   },

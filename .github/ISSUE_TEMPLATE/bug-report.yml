@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a bug in the house-diagram compiler, CLI, linter, repair extractor, or browser playground.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Area
+      options:
+        - Compiler / Layout (src/compiler/)
+        - DSL / Semantic Validator (src/dsl/)
+        - Visual SVG Linter (src/linter/engine.ts)
+        - SVG -> House Spec Repair (src/linter/repair.ts)
+        - CLI (house-diagram)
+        - Web Playground (https://liyuk.github.io/house-diagram/)
+        - Agent Skill (skills/house-diagram/SKILL.md)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package & Node.js version
+      placeholder: "e.g. house-diagram v1.2.0, Node v24.18.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened vs. what you expected?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal `.house.yaml` or `.svg` reproduction
+      render: yaml
+    validations:
+      required: true

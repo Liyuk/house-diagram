@@ -28,7 +28,7 @@ Two complementary workflows break quietly in technical writing and AI-assisted e
    - Validates `roof.goal` for outcome + architectural tension (rejects title echoes), enforces `3–5` responsibility layers and `2–5` modules per layer with second-level classifications, omits empty `leftRail` / `rightRail` automatically, and renders `bottomBar.invariant`.
    - Emits **self-contained SVG** (no external `@import`, explicit CJK + Latin font stacks, semantic `role="img"`, `<title>`, `<desc>`) alongside synchronized **Mermaid `flowchart TB`**.
     - Supports bilingual structural parity verification across `zh` and `en` specs (`house-diagram compare`) for all 5 built-in presets.
-2. **Standalone Visual SVG Linter (`src/linter/`, Zero Chromium Required):**
+2. **Standalone Visual SVG Linter + One-Click Repair (`src/linter/`, Zero Chromium Required):**
    - Parses `<svg>`, `<rect>`, `<text>`, multi-line `<tspan>`, `<style>`, `<line>`, `<path>`, and nested `<g transform="translate/scale/matrix(...)">`.
    - Fixes verified blind spots in existing SVG lint tools (such as `bybit-exchange/svg-diagram`):
      - **True box-over-box & text-over-text collision graph** (ignoring deliberate parent-child containment).
@@ -36,11 +36,12 @@ Two complementary workflows break quietly in technical writing and AI-assisted e
      - **CJK + East Asian Ambiguous-Width glyph pricing** (`—`, `→`, `□`, `·`, `「」`) + phrase-atomic `·` item wrapping and `>= 1.14x` bold safety margins.
      - **`<img>`-safe hygiene**: detects blocked `@import` / remote `@font-face` URLs, `<foreignObject>`, CSS class typos (`CSS_SELECTOR_TYPO`), unused CSS rules, undefined `url(#...)` refs, and unescaped XML `&`.
      - **Alpha-composited WCAG contrast** and optional **`--spec` + `--parity` semantic drift gate**.
+   - **Closed "Broken AI SVG → Clean House Spec" loop (`extractHouseSpecFromSvg` / `house-diagram repair`):** Extracts `title`, `subtitle`, `roof.goal` (flagging `[ADD TENSION]` if missing or generic), grouped `3–5` layers × `2–5` modules, rails, and `bottomBar.invariant` into valid editable `.house.yaml` that compiles cleanly with `0 errors`.
 3. **`375px` Mobile Effective Font Legibility Gate + `--mobile` Reflow:**
    - Computes `effectivePx = fontSize * (375 / viewBoxWidth)` (`< 7px` error, `< 9.5px` warning).
    - `--mobile` / `--responsive` compiles a dedicated `375px` vertical reflow collapsing rails into top/bottom bands and stacking modules at `>= 10.5px` (`0 errors, 0 warnings`).
 4. **Zero-Server Bilingual Static Playground (`docs/index.html`):**
-   - 5 built-in architecture specs with **100% EN/ZH bilingual parity** (including full ZH/EN UI localization via `EN / ZH` toggle or `?lang=zh|en`), 5 WCAG-checked themes (`editorial-paper`, `blueprint-slate`, `warm-stone`, `dark-studio`, `high-contrast`), **`Fit View / 100%`** zoom toggle, Desktop `1080px` vs Mobile `375px` toggle with scale ruler, synced Mermaid viewer, and **"Broken AI SVG vs Clean"** live overlay inspector.
+   - 5 built-in architecture specs with **100% EN/ZH bilingual parity** (including full ZH/EN UI localization via `EN / ZH` toggle or `?lang=zh|en`), 5 WCAG-checked themes (`editorial-paper`, `blueprint-slate`, `warm-stone`, `dark-studio`, `high-contrast`), **`Fit View / 100%`** zoom toggle, Desktop `1080px` vs Mobile `375px` toggle with scale ruler, synced Mermaid viewer, **"Broken AI SVG vs Clean"** live overlay inspector, and one-click **"Convert Broken SVG → Clean House Spec"** (`23 errors -> 0 errors`).
 5. **Portable Agent Skill (`skills/house-diagram/SKILL.md`):**
    - Installable via `npx skills add Liyuk/house-diagram` with judgment-before-syntax gates matching editorial discipline.
 
@@ -81,6 +82,13 @@ house-diagram compile architecture.house.yaml \
 # Lint ANY standalone SVG (LLM-generated, hand-edited, or exported)
 house-diagram lint examples/broken-ai-sample.svg --json
 
+# Repair a broken AI SVG into editable House YAML + clean 0-error SVG
+house-diagram repair examples/broken-ai-sample.svg \
+  -o out/repaired.house.yaml \
+  --compile out/repaired.svg \
+  --responsive \
+  --json
+
 # Check bilingual zh / en structural parity
 house-diagram compare examples/multi-domain-commerce.zh.house.yaml examples/multi-domain-commerce.house.yaml
 ```
@@ -99,7 +107,7 @@ The bundled skill at [`skills/house-diagram/SKILL.md`](skills/house-diagram/SKIL
 
 | Tool | Primary Role | House Grammar & Bilingual Parity | Standalone SVG Visual Lint | CJK + Ambiguous-Width + `<tspan>` | `375px` Mobile Check & Reflow | Runtime |
 | --- | --- | --- | --- | --- | --- | --- |
-| **`house-diagram`** | Capability house compiler + visual SVG linter | Yes (`roof.goal` tension, 3–5 layers, rails, `compare`) | Yes (6 categories + JSON repair hints) | Yes (independent `<tspan>` + UAX #11 widths) | Yes (`375px` gate + `--mobile` reflow) | Node ESM, zero browser |
+| **`house-diagram`** | Capability house compiler + visual SVG linter | Yes (`roof.goal` tension, 3–5 layers, rails, `compare`) | Yes (6 categories + JSON repair hints + `repair` to YAML) | Yes (independent `<tspan>` + UAX #11 widths) | Yes (`375px` gate + `--mobile` reflow) | Node ESM, zero browser |
 | `bybit-exchange/svg-diagram` | Agent SVG skill + `svg-lint` | Fixed house style only; no DSL compiler | Partial (no box-over-box overlap check) | Concatenates `<tspan>`; Ambiguous-Width -42% | No | Node ESM |
 | Mermaid | Universal text-to-diagram | Generic `flowchart TB` / `block-beta` | No | Browser SVG DOM only | No | JS / browser |
 | D2 | Declarative architecture DSL | Graph layout, no house invariant/rail grammar | Syntax/glob validate only | Go engine | No | Go binary / heavy WASM |
@@ -122,7 +130,7 @@ Be explicit about where `house-diagram` is the wrong tool:
 
 ---
 
-## Development
+## Development & Contributing
 
 ```bash
 npm ci
@@ -131,7 +139,10 @@ npm test             # Node built-in test runner (tests/*.test.ts)
 npm run build        # Emit dist/ ESM + types
 npm run build:demo   # Bundle zero-CDN docs/playground.js
 npm run verify:bbox  # Headless Chromium getBBox() check over all 20 compiled SVGs
+npm pack --dry-run   # Inspect published npm tarball contents
 ```
+
+Have a broken AI-generated SVG? See [CONTRIBUTING.md](./CONTRIBUTING.md) and submit it via the [Broken AI SVG Linter Fixture](https://github.com/Liyuk/house-diagram/issues/new?template=broken-ai-svg.yml) template! For vulnerability reports, see [SECURITY.md](./SECURITY.md).
 
 ## License
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Live Zero-Server Playground
+    url: https://liyuk.github.io/house-diagram/
+    about: Test specs, inspect lint bounding overlays, and convert broken AI SVGs directly in your browser.
+  - name: Report a Security Vulnerability
+    url: https://github.com/Liyuk/house-diagram/security/advisories/new
+    about: Please report security issues privately via GitHub Security Advisories.

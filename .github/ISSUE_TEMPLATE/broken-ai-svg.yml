@@ -1,0 +1,55 @@
+name: Broken AI SVG Linter Fixture
+description: Submit a real broken SVG (from Claude, GPT, Gemini, Mermaid, or hand-editing) to improve `house-diagram lint` and `house-diagram repair`.
+title: "[Broken SVG]: "
+labels: ["linter-fixture", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real-world broken SVGs help make `house-diagram lint` and `house-diagram repair` sharper!
+        Before submitting, please remove any proprietary product names, internal URLs, or credentials from the SVG.
+  - type: dropdown
+    id: generator
+    attributes:
+      label: How was this SVG generated?
+      options:
+        - Claude / Anthropic Artifact
+        - ChatGPT / GPT
+        - Gemini
+        - Mermaid / D2 / Excalidraw export
+        - Hand-edited / Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: defects
+    attributes:
+      label: Observed visual or compatibility defects
+      options:
+        - label: Text overflows card or viewBox border (EN / CJK / Ambiguous-Width)
+        - label: Boxes or labels overlap each other
+        - label: Multi-line <tspan> lines collapse vertically
+        - label: CSS selector typo or unused rule
+        - label: Broken inside <img src="...svg"> (@import / <foreignObject> / unescaped &)
+        - label: Unreadable on 375px mobile viewport
+        - label: "`house-diagram repair` missed or misgrouped sections"
+  - type: textarea
+    id: svg_source
+    attributes:
+      label: Raw SVG Source (anonymized)
+      description: Paste the minimal SVG reproducing the visual defect or repair issue.
+      render: xml
+    validations:
+      required: true
+  - type: textarea
+    id: lint_output
+    attributes:
+      label: Output of `house-diagram lint` / `house-diagram repair --json` (optional)
+      description: Let us know if `lint` missed an issue (false negative), flagged a clean SVG (false positive), or if `repair` misclassified a layer/card.
+      render: json
+  - type: checkboxes
+    id: fixture_consent
+    attributes:
+      label: Regression test permission
+      options:
+        - label: I confirm this SVG contains no secrets/private data and grant permission to include it (or a minimized version) in the MIT-licensed test suite.
+          required: true

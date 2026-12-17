@@ -2,6 +2,14 @@
 
 All notable changes to `house-diagram` are documented in this file.
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- **Closed "Repair Broken AI SVG -> Clean House YAML" loop (`src/linter/repair.ts`, `src/index.ts`):** Added browser-safe `extractHouseSpecFromSvg(svgText, options?)` to parse raw or AI-generated SVGs (`<text>`, `<rect>`, `<tspan>`, vertical rows, font sizes, and side rails), infer `title`, `subtitle`, `roof.goal` (appending `[ADD TENSION]` when missing or echoing a generic subject), grouped `3–5` layers × `2–5` modules, and `bottomBar.invariant`, returning valid YAML plus a `repairSummary` of rescued vs. flagged items.
+- **CLI `repair` subcommand (`src/cli.ts`):** Added `house-diagram repair <broken.svg> [-o starter.house.yaml] [--compile <clean.svg>] [--mobile] [--responsive] [--theme <name>] [--json]`. Converting `examples/broken-ai-sample.svg` reduces `23 errors, 2 warnings` down to `0 errors, 0 warnings`.
+- **Playground one-click SVG repair (`docs/index.html`, `src/playground/app.ts`):** Added prominent bilingual repair buttons (`Convert Broken SVG → Clean House Spec` / `一键转为可编译 House YAML`) inside both **Standalone SVG Linter** and **Broken AI SVG vs Clean** tabs, switching to the editable Spec view, compiling a 0-error House SVG, and displaying a status toast (`23 errors -> 0 errors`).
+- **OSS community & npm packaging polish:** Added `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/{broken-ai-svg.yml,bug-report.yml,config.yml}` inviting real broken AI SVGs as linter regression fixtures, `bugs` metadata in `package.json`, and `npm pack --dry-run` + `repair` smoke verification in `.github/workflows/ci.yml`.
+
 ## [1.1.0] - 2026-12-14
 
 ### Fixed

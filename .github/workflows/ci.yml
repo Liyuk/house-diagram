@@ -50,3 +50,7 @@ jobs:
           node bin/house-diagram.mjs compare examples/comment-101.zh.house.yaml examples/comment-101.house.yaml
           node bin/house-diagram.mjs compare examples/seo-geo-loop.zh.house.yaml examples/seo-geo-loop.house.yaml
           node bin/house-diagram.mjs compare examples/incentive-ledger.zh.house.yaml examples/incentive-ledger.house.yaml
+          node bin/house-diagram.mjs repair examples/broken-ai-sample.svg -o /tmp/ci-repaired.house.yaml --compile /tmp/ci-repaired.svg --responsive --json
+
+      - name: Verify npm package tarball
+        run: npm pack --dry-run
