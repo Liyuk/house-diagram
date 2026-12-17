@@ -99,3 +99,23 @@ test('applies >= 1.14x bold text width safety factor across Latin, CJK, and mono
   const monoBold = measureTextWidth('DESIGN GOAL', { fontSize: 11, fontWeight: 700, fontFamily: 'monospace' });
   assert.ok(monoBold / monoReg >= 1.14);
 });
+
+test('prevents 1-character CJK widows on final wrapped lines while staying inside maxWidth', () => {
+  const railStyle = { fontSize: 11.5, fontWeight: 500 };
+  const railMax = 138;
+  const wrapped = wrapTextLines('Search Console 查询报表', railMax, railStyle);
+  assert.deepEqual(wrapped, ['Search Console', '查询报表']);
+  for (const line of wrapped) {
+    assert.ok(measureTextWidth(line, railStyle) <= railMax + 0.5);
+  }
+
+  // Pure Chinese string that would otherwise wrap to a 1-char final line
+  const pureStyle = { fontSize: 12, fontWeight: 400 };
+  const tenCharW = measureTextWidth('一二三四五六七八九十', pureStyle);
+  const pureWrapped = wrapTextLines('一二三四五六七八九十甲', tenCharW + 1, pureStyle);
+  assert.equal(pureWrapped.length, 2);
+  assert.ok([...pureWrapped[1]!].length >= 2, `Expected >= 2 chars on last line, got ${JSON.stringify(pureWrapped)}`);
+  for (const line of pureWrapped) {
+    assert.ok(measureTextWidth(line, pureStyle) <= tenCharW + 1.5);
+  }
+});

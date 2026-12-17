@@ -2,6 +2,15 @@
 
 All notable changes to `house-diagram` are documented in this file.
 
+## [1.3.0] - 2026-12-17
+
+### Fixed
+- **Mobile `375px` toothpick collapse & `.phone-bezel` isolation (`docs/index.html`, `src/playground/app.ts`):** Removed the height-squeeze rule crushing tall `375px` mobile SVGs down to `84×610px`, moved the `8px` phone frame border off `.svg-layer-wrap` onto a dedicated `.phone-bezel` wrapper so `box-sizing: border-box` never steals `16px` from the `375px` canvas or clips on WebKit, and kept mobile SVGs uncrushed at `width: min(375px, 100%)` across all zoom modes.
+- **Desktop `Fit Width` default zoom & cross-browser `<svg>` sizing (`docs/index.html`, `src/playground/app.ts`):** Made `Fit Width` / `适应宽度` the default zoom mode alongside explicit `Fit Page` / `整页缩览` and `100%` / `100% 原寸` buttons, stripped leading `<?xml ...?>` declarations only when injecting SVGs inline into HTML (`stripXmlPrologForHtml`) while preserving `<?xml version="1.0" encoding="UTF-8"?>` for Copy/Export, and standardized `.svg-layer-wrap > svg:first-child` (`width: 100%; height: auto;`) across Chromium, WebKit, and Firefox.
+- **Uniform layer item styles, CJK orphan prevention, optical badge centering & portable SVG IDs (`src/compiler/`):** Decided `·` compact packing vs. `• ` bullets at the layer level (eliminating mixed styles inside sibling cards), prevented 1-character CJK widows on final wrapped lines in `wrapParagraphTokens`, optically centered `28×21` layer index pills and `h=18` module badges (`rectY + rectH / 2 + fontSize * 0.35`), removed `* 0.94` double-shrink on card `innerW`, vertically centered 1-line sibling card titles above shared dividers, increased desktop side-rail chip padding/gap (`8px`/`10px`), sanitized `rootId` for CSS selectors, and emitted inline `font-family="..."` attributes alongside `<defs><style>`.
+- **Lint overlay clarity & Compare Mode mobile polish (`src/playground/app.ts`, `docs/index.html`):** Filtered persistent overlay boxes to geometry/collision/contrast diagnostics (`overflow`, `collision`, `contrast`) while revealing `mobile` overlays on click with a localized hint, merged co-located boxes within `6px` into combined badges, added a deterministic badge anti-collision offset pass, replaced ASCII `->` with `→` in `repairToast`, and constrained mobile Compare Mode inside scrollable `max-height: 560px` containers.
+- **Multi-engine browser verification (`scripts/verify-svg-bbox.mjs`):** Added Chromium `getBBox()` assertions for `0 CJK_ORPHAN_LINE`, `0 MIXED_ITEM_STYLES`, badge vertical centering (`<= 2.5px`), and `rightM >= 5px` headroom, plus live Playground DOM & `<img>` data-URI checks across Chromium, WebKit, and Firefox.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

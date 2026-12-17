@@ -19,13 +19,14 @@ function fmt(n: number): string {
 
 function renderTextBlock(block: TextBlockLayout, className?: string): string {
   const fontAttr = block.fontFamily === 'mono' ? 'hd-mono' : 'hd-sans';
+  const fontStack = block.fontFamily === 'mono' ? MONO_STACK : SANS_STACK;
   const cls = className ? `${fontAttr} ${className}` : fontAttr;
   const letterAttr =
     block.letterSpacing !== undefined ? ` letter-spacing="${fmt(block.letterSpacing)}"` : '';
 
   if (block.lines.length <= 1) {
     const line = block.lines[0] ?? '';
-    return `<text x="${fmt(block.x)}" y="${fmt(block.y)}" class="${cls}" fill="${block.fill}" font-size="${fmt(block.fontSize)}" font-weight="${block.fontWeight}" text-anchor="${block.textAnchor}"${letterAttr}>${escapeXml(line)}</text>`;
+    return `<text x="${fmt(block.x)}" y="${fmt(block.y)}" class="${cls}" font-family="${fontStack}" fill="${block.fill}" font-size="${fmt(block.fontSize)}" font-weight="${block.fontWeight}" text-anchor="${block.textAnchor}"${letterAttr}>${escapeXml(line)}</text>`;
   }
 
   const tspans = block.lines
@@ -37,7 +38,7 @@ function renderTextBlock(block: TextBlockLayout, className?: string): string {
     })
     .join('');
 
-  return `<text x="${fmt(block.x)}" y="${fmt(block.y)}" class="${cls}" fill="${block.fill}" font-size="${fmt(block.fontSize)}" font-weight="${block.fontWeight}" text-anchor="${block.textAnchor}"${letterAttr}>${tspans}</text>`;
+  return `<text x="${fmt(block.x)}" y="${fmt(block.y)}" class="${cls}" font-family="${fontStack}" fill="${block.fill}" font-size="${fmt(block.fontSize)}" font-weight="${block.fontWeight}" text-anchor="${block.textAnchor}"${letterAttr}>${tspans}</text>`;
 }
 
 function renderRail(rail: RailBoxLayout): string {
@@ -65,7 +66,8 @@ function renderRail(rail: RailBoxLayout): string {
 }
 
 export function renderHouseSvgFromLayout(layout: HouseLayout): string {
-  const rootId = `hd-${layout.id}-${layout.mode}`;
+  const safeId = layout.id.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const rootId = `hd-${safeId}-${layout.mode}`;
   const titleId = `${rootId}-title`;
   const descId = `${rootId}-desc`;
   const roofClipId = `${rootId}-roof-clip`;

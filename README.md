@@ -41,7 +41,7 @@ Two complementary workflows break quietly in technical writing and AI-assisted e
    - Computes `effectivePx = fontSize * (375 / viewBoxWidth)` (`< 7px` error, `< 9.5px` warning).
    - `--mobile` / `--responsive` compiles a dedicated `375px` vertical reflow collapsing rails into top/bottom bands and stacking modules at `>= 10.5px` (`0 errors, 0 warnings`).
 4. **Zero-Server Bilingual Static Playground (`docs/index.html`):**
-   - 5 built-in architecture specs with **100% EN/ZH bilingual parity** (including full ZH/EN UI localization via `EN / ZH` toggle or `?lang=zh|en`), 5 WCAG-checked themes (`editorial-paper`, `blueprint-slate`, `warm-stone`, `dark-studio`, `high-contrast`), **`Fit View / 100%`** zoom toggle, Desktop `1080px` vs Mobile `375px` toggle with scale ruler, synced Mermaid viewer, **"Broken AI SVG vs Clean"** live overlay inspector, and one-click **"Convert Broken SVG → Clean House Spec"** (`23 errors -> 0 errors`).
+   - 5 built-in architecture specs with **100% EN/ZH bilingual parity** (including full ZH/EN UI localization via `EN / ZH` toggle or `?lang=zh|en`), 5 WCAG-checked themes (`editorial-paper`, `blueprint-slate`, `warm-stone`, `dark-studio`, `high-contrast`), **`Fit Width / Fit Page / 100%`** zoom toggle, Desktop `1080px` vs Mobile `375px` (`.phone-bezel`) toggle with scale ruler, synced Mermaid viewer, **"Broken AI SVG vs Clean"** live anti-collision overlay inspector, and one-click **"Convert Broken SVG → Clean House Spec"** (`23 errors → 0 errors`).
 5. **Portable Agent Skill (`skills/house-diagram/SKILL.md`):**
    - Installable via `npx skills add Liyuk/house-diagram` with judgment-before-syntax gates matching editorial discipline.
 

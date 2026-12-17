@@ -333,7 +333,12 @@
         margin: 0 auto;
       }
 
-      .svg-stage.zoom-fit.viewport-desktop .svg-layer-wrap {
+      .svg-stage.zoom-fit-width.viewport-desktop .svg-layer-wrap {
+        width: min(100%, var(--vb-w-px, 1080px));
+        max-width: 100%;
+      }
+
+      .svg-stage.zoom-fit-page.viewport-desktop .svg-layer-wrap {
         width: min(100%, var(--vb-w-px, 1080px), calc(max(320px, 100vh - 318px) * var(--vb-ratio, 1.16)));
         max-width: 100%;
       }
@@ -343,18 +348,24 @@
         max-width: none;
       }
 
-      .svg-stage.viewport-mobile .svg-layer-wrap {
-        width: 375px;
-        max-width: 100%;
+      .phone-bezel {
+        padding: 0;
         border: 8px solid #1f2430;
-        border-radius: 18px;
+        border-radius: 20px;
+        width: fit-content;
+        max-width: 100%;
+        margin: 0 auto;
+        overflow: hidden;
         box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
         background: #ffffff;
-        overflow: hidden;
       }
 
-      .svg-stage.zoom-fit.viewport-mobile .svg-layer-wrap {
-        width: min(375px, 100%, calc(max(320px, 100vh - 274px) * var(--vb-ratio, 0.28)));
+      .svg-stage.viewport-mobile .svg-layer-wrap,
+      .phone-bezel .svg-layer-wrap {
+        width: min(375px, 100%);
+        max-width: 100%;
+        border-radius: 0;
+        box-shadow: none;
       }
 
       .svg-layer-wrap {
@@ -365,16 +376,10 @@
         overflow: hidden;
       }
 
-      .svg-layer-wrap svg:first-child {
+      .svg-layer-wrap > svg:first-child {
         display: block;
         width: 100%;
         height: auto;
-      }
-
-      .svg-layer-wrap.has-viewbox svg:first-child {
-        display: block;
-        width: 100%;
-        height: 100%;
       }
 
       .lint-overlay-svg {
@@ -383,6 +388,17 @@
         width: 100%;
         height: 100%;
         pointer-events: auto;
+      }
+
+      .overlay-hint {
+        margin: 8px 0 0;
+        font-size: 11.5px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .overlay-hint[hidden] {
+        display: none;
       }
 
       .lint-overlay-item {
@@ -479,7 +495,7 @@
 
       .compare-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
         gap: 12px;
         align-items: start;
       }
@@ -489,6 +505,7 @@
         border: 1px solid var(--border);
         border-radius: 8px;
         padding: 10px;
+        min-width: 0;
       }
 
       .compare-col h2 {
@@ -497,6 +514,11 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+      }
+
+      .compare-canvas {
+        max-height: 560px;
+        overflow: auto;
       }
 
       pre.code-output {
@@ -617,7 +639,7 @@
     <header class="topbar">
       <div class="brand">
         <h1>house-diagram</h1>
-        <span id="brand-kicker" class="brand-kicker">v1.2.0 · ZERO-SERVER</span>
+        <span id="brand-kicker" class="brand-kicker">v1.3.0 · ZERO-SERVER</span>
         <span id="brand-sub" class="brand-sub">Goal-Driven Capability House Compiler &amp; Visual SVG Linter</span>
       </div>
 
@@ -686,7 +708,8 @@
           </div>
           <div class="pane-actions">
             <div class="segmented" role="group" aria-label="Zoom Mode">
-              <button id="zoom-fit" type="button">Fit View</button>
+              <button id="zoom-fit-width" type="button">Fit Width</button>
+              <button id="zoom-fit-page" type="button">Fit Page</button>
               <button id="zoom-100" type="button">100%</button>
             </div>
             <button id="toggle-overlay" type="button" class="btn-ghost">Lint Overlay</button>
@@ -703,6 +726,7 @@
 
         <div id="pane-preview" class="preview-body">
           <div id="svg-stage" class="svg-stage"></div>
+          <p id="preview-overlay-hint" class="overlay-hint" hidden></p>
           <div id="inline-diag-drawer" class="inline-diags"></div>
         </div>
 
@@ -717,14 +741,15 @@
                 <span id="compare-broken-title">Broken AI-Generated SVG</span>
                 <span id="compare-broken-badge" class="pill pill-error">Unlinted</span>
               </h2>
-              <div id="compare-broken-canvas"></div>
+              <div id="compare-broken-canvas" class="compare-canvas"></div>
+              <p id="compare-overlay-hint" class="overlay-hint" hidden></p>
             </div>
             <div class="compare-col">
               <h2>
                 <span id="compare-clean-title">Compiled House Diagram</span>
                 <span id="compare-clean-badge" class="pill pill-ok">0 Errors</span>
               </h2>
-              <div id="compare-clean-canvas"></div>
+              <div id="compare-clean-canvas" class="compare-canvas"></div>
             </div>
           </div>
           <div id="compare-broken-diags" class="inline-diags"></div>

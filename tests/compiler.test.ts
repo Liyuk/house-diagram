@@ -94,7 +94,7 @@ bottomBar:
   assert.ok(mmd.includes('BODY --> INVARIANT'));
 });
 
-test('aligns sibling module card titles/dividers, clips roof accent bar, and preserves >= 14px bottomBar padding', () => {
+test('aligns sibling module card dividers, centers 1-line titles, clips roof accent bar, and preserves >= 14px bottomBar padding', () => {
   const commerce = parseHouseSpec(BUILTIN_EXAMPLES[0]!.yaml).spec!;
   const { svg, layout } = compileHouseToSvg(commerce, { mode: 'desktop' });
 
@@ -102,12 +102,20 @@ test('aligns sibling module card titles/dividers, clips roof accent bar, and pre
   assert.ok(svg.includes('<clipPath id="hd-multi-domain-commerce-desktop-roof-clip">'));
   assert.ok(svg.includes('clip-path="url(#hd-multi-domain-commerce-desktop-roof-clip)"'));
 
-  // Sibling cards in layer 0 (where Card 1 has EDGE badge) share aligned title Y and dividerY
+  // Sibling cards in layer 0 share aligned dividerY; 1-line sibling titles center in the 2-line header slot
   const layer0 = layout.layers[0]!;
-  const titleYs = layer0.modules.map((m) => m.titleText.y);
   const dividerYs = layer0.modules.map((m) => m.dividerY);
-  assert.ok(Math.max(...titleYs) - Math.min(...titleYs) === 0, `Misaligned titles: ${titleYs}`);
   assert.ok(Math.max(...dividerYs) - Math.min(...dividerYs) === 0, `Misaligned dividers: ${dividerYs}`);
+  const oneLineTitleYs = layer0.modules.filter((m) => m.titleText.lines.length === 1).map((m) => m.titleText.y);
+  assert.ok(oneLineTitleYs.length === 2);
+  assert.equal(oneLineTitleYs[0], oneLineTitleYs[1]);
+  assert.ok(oneLineTitleYs[0]! > layer0.modules[0]!.titleText.y);
+
+  // Layer index pills (28x21) and module badges (h=18) use optical centering formula
+  assert.equal(layer0.indexBox.width, 28);
+  assert.equal(layer0.indexBox.height, 21);
+  const modBadge = layer0.modules[0]!.badgeBox!;
+  assert.equal(modBadge.height, 18);
 
   // bottomBar bottom padding >= 14px below last text visual descender
   const lastBlock = layout.bottomBar.noteText ?? layout.bottomBar.invariantText;
@@ -115,4 +123,66 @@ test('aligns sibling module card titles/dividers, clips roof accent bar, and pre
     lastBlock.y + (lastBlock.lines.length - 1) * lastBlock.lineHeight + lastBlock.fontSize * 0.25;
   const padBottom = layout.bottomBar.y + layout.bottomBar.height - lastDescender;
   assert.ok(padBottom >= 14, `Expected bottomBar padding >= 14px, got ${padBottom}`);
+});
+
+test('uses uniform item list style per layer and emits portable SVG IDs with inline font-family', () => {
+  for (const ex of BUILTIN_EXAMPLES) {
+    for (const src of [ex.yaml, ex.zhYaml]) {
+      const spec = parseHouseSpec(src).spec!;
+      for (const mode of ['desktop', 'mobile'] as const) {
+        const { layout } = compileHouseToSvg(spec, { mode });
+        for (const layer of layout.layers) {
+          const styles = new Set<'bullet' | 'middot' | 'plain'>();
+          for (const mod of layer.modules) {
+            if (!mod.itemsText) continue;
+            const lines = mod.itemsText.lines;
+            if (lines.some((l) => l.startsWith('• '))) {
+              styles.add('bullet');
+            } else if (lines.some((l) => l.includes(' · '))) {
+              styles.add('middot');
+            } else {
+              styles.add('plain');
+            }
+          }
+          assert.ok(styles.size <= 1, `Mixed item styles in ${ex.id} (${mode}) layer ${layer.id}: ${[...styles]}`);
+          assert.ok(!styles.has('plain'), `Plain lines without bullets or middot in ${ex.id} (${mode}) layer ${layer.id}`);
+        }
+      }
+    }
+  }
+
+  // Sanitized ID and inline font-family fallback preserve 0-error strict lint
+  const customSpec = parseHouseSpec(`
+id: my.custom/spec v1
+title: Custom Portable SVG
+roof:
+  goal: Preserve typography across sanitizers while keeping boundaries isolated
+layers:
+  - title: L1
+    modules:
+      - title: Alpha
+        items: [a1, a2]
+      - title: Beta
+        items: [b1, b2]
+  - title: L2
+    modules:
+      - title: Gamma
+        items: [g1, g2]
+      - title: Delta
+        items: [d1, d2]
+  - title: L3
+    modules:
+      - title: Epsilon
+        items: [e1, e2]
+      - title: Zeta
+        items: [z1, z2]
+bottomBar:
+  invariant: Inline font-family attributes complement scoped CSS rules.
+`).spec!;
+  const { svg } = compileHouseToSvg(customSpec, { mode: 'desktop' });
+  assert.ok(svg.includes('id="hd-my-custom-spec-v1-desktop"'));
+  assert.ok(svg.includes('#hd-my-custom-spec-v1-desktop .hd-sans'));
+  assert.ok(svg.includes('font-family="system-ui,'));
+  const report = lintSvg(svg, { viewport: 'desktop', strict: true, spec: customSpec });
+  assert.equal(report.ok, true, `Portable SVG failed lint: ${JSON.stringify(report.diagnostics)}`);
 });

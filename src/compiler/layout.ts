@@ -120,6 +120,37 @@ export interface HouseLayout {
   };
 }
 
+function resolveLayerItemStyle(
+  modules: HouseSpec['layers'][number]['modules'],
+  cardWidth: number,
+  mode: CompileMode,
+  modCount: number,
+): 'middot' | 'bullet' {
+  const padX = mode === 'mobile' ? 12 : modCount >= 5 ? 10 : 12;
+  const innerW = cardWidth - 2 * padX;
+  const itemFontSize = mode === 'mobile' ? 11.5 : 11;
+  const style = { fontSize: itemFontSize, fontWeight: 400 };
+  const multiItemMods = modules.filter((m) => m.items.length >= 2);
+  if (multiItemMods.length === 0) return 'bullet';
+
+  for (const mod of modules) {
+    for (const item of mod.items) {
+      if (measureTextWidth(item, style) > innerW) {
+        return 'bullet';
+      }
+    }
+  }
+
+  for (const mod of multiItemMods) {
+    const packed = wrapTextLines(mod.items.join(' · '), innerW, style);
+    if (!packed.some((line) => line.includes(' · '))) {
+      return 'bullet';
+    }
+  }
+
+  return 'middot';
+}
+
 function layoutModuleCard(
   mod: HouseSpec['layers'][number]['modules'][number],
   x: number,
@@ -128,11 +159,12 @@ function layoutModuleCard(
   theme: HouseTheme,
   mode: CompileMode,
   modCount: number,
+  itemStyle: 'middot' | 'bullet',
 ): { layout: ModuleBoxLayout; minHeight: number; titleTopOffset: number } {
-  const padX = mode === 'mobile' ? 12 : modCount >= 5 ? 9 : 11;
+  const padX = mode === 'mobile' ? 12 : modCount >= 5 ? 10 : 12;
   const padTop = mode === 'mobile' ? 11 : 9;
   const padBottom = mode === 'mobile' ? 11 : 9;
-  const innerW = (width - 2 * padX) * 0.94;
+  const innerW = width - 2 * padX;
 
   let cursorY = y + padTop;
   let badgeBox: ModuleBoxLayout['badgeBox'];
@@ -146,7 +178,7 @@ function layoutModuleCard(
       fontFamily: 'mono',
     });
     const badgeW = Math.min(innerW, Math.ceil(badgeTextW + 12));
-    const badgeH = 17;
+    const badgeH = 18;
     const inlineTitleAvailW = innerW - badgeW - 8;
 
     if (inlineTitleAvailW >= Math.max(70, innerW * 0.45)) {
@@ -159,7 +191,7 @@ function layoutModuleCard(
         height: badgeH,
         text: {
           x: badgeX + badgeW / 2,
-          y: badgeY + 12,
+          y: badgeY + badgeH / 2 + badgeFontSize * 0.35,
           lines: [mod.badge],
           fontSize: badgeFontSize,
           lineHeight: 14,
@@ -178,7 +210,7 @@ function layoutModuleCard(
         height: badgeH,
         text: {
           x: x + padX + badgeW / 2,
-          y: cursorY + 12,
+          y: cursorY + badgeH / 2 + badgeFontSize * 0.35,
           lines: [mod.badge],
           fontSize: badgeFontSize,
           lineHeight: 14,
@@ -220,11 +252,8 @@ function layoutModuleCard(
   if (mod.items.length > 0) {
     const itemFontSize = mode === 'mobile' ? 11.5 : 11;
     const itemLineHeight = mode === 'mobile' ? 16.5 : 15;
-    const shortItems = mod.items.every(
-      (item) => measureTextWidth(item, { fontSize: itemFontSize, fontWeight: 400 }) <= innerW * 0.72,
-    );
     const wrappedLines: string[] = [];
-    if (shortItems && mod.items.length >= 2) {
+    if (itemStyle === 'middot') {
       wrappedLines.push(
         ...wrapTextLines(mod.items.join(' · '), innerW, {
           fontSize: itemFontSize,
@@ -361,7 +390,8 @@ function layoutRail(
   const itemFontSize = mode === 'mobile' ? 12 : 11.5;
   const itemLineH = mode === 'mobile' ? 17 : 16;
   const chipPadX = 9;
-  const chipPadY = 7;
+  const chipPadY = mode === 'mobile' ? 7 : 8;
+  const chipGap = mode === 'mobile' ? 8 : 10;
 
   for (const item of rail.items) {
     const wrapped = wrapTextLines(item, innerW - 2 * chipPadX, {
@@ -390,10 +420,10 @@ function layoutRail(
         textAnchor: 'start',
       },
     });
-    cursorY += chipH + 8;
+    cursorY += chipH + chipGap;
   }
 
-  const minHeight = Math.ceil(cursorY - y - 8 + padBottom);
+  const minHeight = Math.ceil(cursorY - y - chipGap + padBottom);
   return {
     minHeight,
     layout: {
@@ -429,7 +459,7 @@ function layoutLayerBand(
   const innerW = width - 2 * padX;
 
   const badgeW = 28;
-  const badgeH = 20;
+  const badgeH = 21;
   const indexLabel = String(index + 1).padStart(2, '0');
   const indexFontSize = mode === 'mobile' ? 10.5 : 10;
 
@@ -440,7 +470,7 @@ function layoutLayerBand(
     height: badgeH,
     text: {
       x: x + padX + badgeW / 2,
-      y: y + padTop + 14,
+      y: y + padTop + badgeH / 2 + indexFontSize * 0.35,
       lines: [indexLabel],
       fontSize: indexFontSize,
       lineHeight: 14,
@@ -502,8 +532,9 @@ function layoutLayerBand(
 
   if (mode === 'mobile') {
     const cardGapY = 9;
+    const layerItemStyle = resolveLayerItemStyle(layer.modules, innerW, 'mobile', 1);
     for (const mod of layer.modules) {
-      const built = layoutModuleCard(mod, x + padX, cursorY, innerW, theme, 'mobile', 1);
+      const built = layoutModuleCard(mod, x + padX, cursorY, innerW, theme, 'mobile', 1, layerItemStyle);
       modules.push(built.layout);
       cursorY += built.minHeight + cardGapY;
     }
@@ -512,6 +543,7 @@ function layoutLayerBand(
     const cardGapX = 10;
     const modCount = Math.max(1, layer.modules.length);
     const cardW = (innerW - (modCount - 1) * cardGapX) / modCount;
+    const layerItemStyle = resolveLayerItemStyle(layer.modules, cardW, 'desktop', modCount);
     const rowStartY = cursorY;
     const builtCards = layer.modules.map((mod, modIdx) =>
       layoutModuleCard(
@@ -522,6 +554,7 @@ function layoutLayerBand(
         theme,
         'desktop',
         modCount,
+        layerItemStyle,
       ),
     );
     const maxTitleOffset = Math.max(...builtCards.map((c) => c.titleTopOffset));
@@ -540,6 +573,9 @@ function layoutLayerBand(
       if (divDelta > 0) {
         c.layout.dividerY = maxDividerY;
         if (c.layout.itemsText) c.layout.itemsText.y += divDelta;
+        if (c.layout.titleText.lines.length === 1) {
+          c.layout.titleText.y += divDelta / 2;
+        }
         c.minHeight += divDelta;
       }
     }

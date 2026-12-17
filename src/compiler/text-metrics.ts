@@ -272,7 +272,14 @@ function wrapParagraphTokens(
 ): string[] {
   const tokens = tokenizeForWrap(trimmedPara);
   const lines: string[] = [];
+  const lineBreakSpaces: boolean[] = [];
   let current = '';
+  let nextLineAfterSpace = false;
+
+  const pushLine = (lineText: string, nextAfterSpace: boolean) => {
+    lines.push(lineText);
+    lineBreakSpaces.push(nextLineAfterSpace);
+  };
 
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i]!;
@@ -291,13 +298,14 @@ function wrapParagraphTokens(
       let chunk = '';
       for (const ch of tok.text) {
         if (chunk && measureTextWidth(chunk + ch, style) > safeMax) {
-          lines.push(chunk);
+          pushLine(chunk, false);
           chunk = ch;
         } else {
           chunk += ch;
         }
       }
       current = chunk;
+      nextLineAfterSpace = false;
       continue;
     }
 
@@ -305,14 +313,16 @@ function wrapParagraphTokens(
     const firstChar = [...tok.text][0] ?? '';
     if (KIN_NO_LINE_START.has(firstChar) && current.length > 1) {
       if (measureTextWidth(current + tok.text, style) <= safeMax) {
-        lines.push((current + tok.text).trimEnd());
+        pushLine((current + tok.text).trimEnd(), false);
         current = '';
+        nextLineAfterSpace = false;
       } else {
         const chars = [...current];
         const moved = chars.pop() ?? '';
         const head = chars.join('').trimEnd();
-        if (head) lines.push(head);
+        if (head) pushLine(head, false);
         current = moved + tok.text;
+        nextLineAfterSpace = false;
       }
       continue;
     }
@@ -322,17 +332,87 @@ function wrapParagraphTokens(
     const lastChar = currentChars.at(-1) ?? '';
     if (KIN_NO_LINE_END.has(lastChar) && currentChars.length > 1) {
       const prefix = currentChars.slice(0, -1).join('').trimEnd();
-      lines.push(prefix);
+      pushLine(prefix, false);
       current = tok.isSpace ? lastChar : lastChar + tok.text;
+      nextLineAfterSpace = false;
       continue;
     }
 
-    lines.push(current.trimEnd());
+    pushLine(current.trimEnd(), tok.isSpace);
     current = tok.isSpace ? '' : tok.text;
+    nextLineAfterSpace = tok.isSpace;
   }
 
   if (current.trimEnd()) {
     lines.push(current.trimEnd());
+  }
+
+  // Prevent leaving a lone 1-character CJK widow on the final line
+  if (lines.length >= 2) {
+    const prev = lines[lines.length - 2]!;
+    const last = lines[lines.length - 1]!;
+    const lastChars = [...last.trim()];
+    const firstCp = lastChars[0]?.codePointAt(0) ?? 0;
+    const isSingleCjkWidow =
+      (lastChars.length === 1 && isFullwidthCjkCodePoint(firstCp)) ||
+      (lastChars.length === 2 &&
+        isFullwidthCjkCodePoint(firstCp) &&
+        KIN_NO_LINE_START.has(lastChars[1] ?? ''));
+
+    if (isSingleCjkWidow) {
+      const hadSpaceBeforeLast = lineBreakSpaces[lines.length - 2] ?? false;
+      const joiner = hadSpaceBeforeLast ? ' ' : '';
+      let rebalanced = false;
+
+      // 1. Prefer breaking cleanly at the nearest preceding space in the penultimate line
+      const lastSpaceIdx = prev.lastIndexOf(' ');
+      if (lastSpaceIdx > 0) {
+        const newPrev = prev.slice(0, lastSpaceIdx).trimEnd();
+        const moved = prev.slice(lastSpaceIdx + 1).trimStart();
+        const newLast = moved + joiner + last;
+        if (
+          [...newPrev].length >= 2 &&
+          [...newLast].length >= 2 &&
+          !KIN_NO_LINE_END.has([...newPrev].at(-1) ?? '') &&
+          !KIN_NO_LINE_START.has([...newLast][0] ?? '') &&
+          measureTextWidth(newPrev, style) <= safeMax &&
+          measureTextWidth(newLast, style) <= safeMax
+        ) {
+          lines[lines.length - 2] = newPrev;
+          lines[lines.length - 1] = newLast;
+          rebalanced = true;
+        }
+      }
+
+      // 2. Otherwise shift 1-2 characters down without splitting ASCII alphanumeric words
+      if (!rebalanced) {
+        const prevChars = [...prev];
+        for (const shift of [1, 2]) {
+          if (prevChars.length - shift < 2) continue;
+          const boundaryLeft = prevChars[prevChars.length - shift - 1] ?? '';
+          const movedChars = prevChars.slice(prevChars.length - shift);
+          const boundaryRight = movedChars[0] ?? '';
+          if (/[a-zA-Z0-9]/.test(boundaryLeft) && /[a-zA-Z0-9]/.test(boundaryRight)) {
+            continue;
+          }
+          const newPrev = prevChars.slice(0, prevChars.length - shift).join('').trimEnd();
+          const movedStr = movedChars.join('').trimStart();
+          const newLast = movedStr + joiner + last;
+          if (
+            [...newPrev].length >= 2 &&
+            [...newLast].length >= 2 &&
+            !KIN_NO_LINE_END.has([...newPrev].at(-1) ?? '') &&
+            !KIN_NO_LINE_START.has([...newLast][0] ?? '') &&
+            measureTextWidth(newPrev, style) <= safeMax &&
+            measureTextWidth(newLast, style) <= safeMax
+          ) {
+            lines[lines.length - 2] = newPrev;
+            lines[lines.length - 1] = newLast;
+            break;
+          }
+        }
+      }
+    }
   }
 
   return lines;

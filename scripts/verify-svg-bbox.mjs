@@ -1,8 +1,18 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BUILTIN_EXAMPLES, compileHouseToSvg, parseHouseSpec } from '../src/index.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const DOCS_DIR = path.join(ROOT, 'docs');
+
+if (!existsSync(path.join(DOCS_DIR, 'playground.js'))) {
+  throw new Error('Missing docs/playground.js — run `npm run build:demo` before `npm run verify:bbox`.');
+}
 
 const cases = [];
 
@@ -34,16 +44,49 @@ for (const ex of BUILTIN_EXAMPLES) {
   }
 }
 
+const sampleSvgForImg = cases[0].svg;
+
+// Serve docs/ via ephemeral localhost server for live browser DOM checks
+const server = http.createServer((req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+  const relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  const fullPath = path.resolve(DOCS_DIR, relPath);
+  if (!fullPath.startsWith(DOCS_DIR) || !existsSync(fullPath)) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+  const ext = path.extname(fullPath);
+  const mime =
+    ext === '.html'
+      ? 'text/html; charset=utf-8'
+      : ext === '.js'
+        ? 'application/javascript; charset=utf-8'
+        : ext === '.svg'
+          ? 'image/svg+xml'
+          : 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': mime });
+  res.end(readFileSync(fullPath));
+});
+
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const address = server.address();
+const baseUrl = `http://127.0.0.1:${address.port}/`;
+
 const workDir = mkdtempSync(path.join(tmpdir(), 'house-diagram-bbox-'));
 const payloadPath = path.join(workDir, 'cases.json');
-writeFileSync(payloadPath, JSON.stringify(cases), 'utf8');
+writeFileSync(payloadPath, JSON.stringify({ cases, sampleSvgForImg, baseUrl }), 'utf8');
 
 const pyScript = `
-import json, sys
+import json, os, sys
 from playwright.sync_api import sync_playwright
 
 with open(sys.argv[1], 'r', encoding='utf-8') as f:
-    cases = json.load(f)
+    payload = json.load(f)
+
+cases = payload['cases']
+sample_svg = payload['sampleSvgForImg']
+base_url = payload['baseUrl']
 
 EVAL_JS = """(c) => {
   document.body.innerHTML = c.svg;
@@ -76,11 +119,25 @@ EVAL_JS = """(c) => {
 
   let minHorizMargin = Infinity;
   let minVertMargin = Infinity;
+  let minRightHeadroom = Infinity;
+  let maxBadgeVertDiff = 0;
 
-  // 1. Check every text against viewBox
+  // 1. Check every text against viewBox + CJK widow check
+  const cjkRe = /[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af]/;
+  const punctRe = /^[，。、；：！？）》」】]$/;
   for (const tb of textBoxes) {
     if (tb.x < vb.x || tb.x + tb.width > vb.x + vb.width || tb.y < vb.y || tb.y + tb.height > vb.y + vb.height) {
       issues.push({ type: 'VIEWBOX_OVERFLOW', text: tb.text, bbox: { x: tb.x, y: tb.y, w: tb.width, h: tb.height }, vb: { w: vb.width, h: vb.height } });
+    }
+    if (tb.lines.length >= 2) {
+      const lastLine = tb.lines[tb.lines.length - 1].trim();
+      const chars = Array.from(lastLine);
+      const isOrphan =
+        (chars.length === 1 && cjkRe.test(chars[0])) ||
+        (chars.length === 2 && cjkRe.test(chars[0]) && punctRe.test(chars[1]));
+      if (isOrphan) {
+        issues.push({ type: 'CJK_ORPHAN_LINE', text: tb.text, lastLine });
+      }
     }
   }
 
@@ -93,20 +150,20 @@ EVAL_JS = """(c) => {
     const rects = Array.from(g.querySelectorAll(':scope > rect')).map(r => ({ r, b: rectBox(r) }));
     if (role === 'header') return null;
     if (role === 'roof') {
-      return rects.find(item => item.b.height > 10)?.b ?? null;
+      const box = rects.find(item => item.b.height > 10)?.b ?? null;
+      return box ? { box, isBadge: false } : null;
     }
     if (role === 'bottom-bar') {
-      return rects[0]?.b ?? null;
+      return rects[0] ? { box: rects[0].b, isBadge: false } : null;
     }
     if (role === 'left-rail' || role === 'right-rail') {
-      // Check if inside a chip rect (index > 0)
       const chips = rects.slice(1);
       for (const chip of chips) {
         if (tb.x >= chip.b.x - 2 && tb.x + tb.width <= chip.b.x + chip.b.width + 8 && tb.y + tb.height / 2 >= chip.b.y - 2 && tb.y + tb.height / 2 <= chip.b.y + chip.b.height + 2) {
-          return chip.b;
+          return { box: chip.b, isBadge: false };
         }
       }
-      return rects[0]?.b ?? null;
+      return rects[0] ? { box: rects[0].b, isBadge: false } : null;
     }
     if (role === 'module') {
       const cardRect = rects[0]?.b;
@@ -115,10 +172,10 @@ EVAL_JS = """(c) => {
         const cx = tb.x + tb.width / 2;
         const cy = tb.y + tb.height / 2;
         if (cx >= badgeRect.x - 4 && cx <= badgeRect.x + badgeRect.width + 4 && cy >= badgeRect.y - 4 && cy <= badgeRect.y + badgeRect.height + 4) {
-          return badgeRect;
+          return { box: badgeRect, isBadge: true };
         }
       }
-      return cardRect ?? null;
+      return cardRect ? { box: cardRect, isBadge: false } : null;
     }
     if (role === 'layer') {
       const layerRect = rects[0]?.b;
@@ -127,17 +184,18 @@ EVAL_JS = """(c) => {
         const cx = tb.x + tb.width / 2;
         const cy = tb.y + tb.height / 2;
         if (cx >= idxRect.x - 4 && cx <= idxRect.x + idxRect.width + 4 && cy >= idxRect.y - 4 && cy <= idxRect.y + idxRect.height + 4) {
-          return idxRect;
+          return { box: idxRect, isBadge: true };
         }
       }
-      return layerRect ?? null;
+      return layerRect ? { box: layerRect, isBadge: false } : null;
     }
     return null;
   };
 
   for (const tb of textBoxes) {
-    const box = findContainerRect(tb);
-    if (!box) continue;
+    const found = findContainerRect(tb);
+    if (!found) continue;
+    const { box, isBadge } = found;
     const leftM = tb.x - box.x;
     const rightM = (box.x + box.width) - (tb.x + tb.width);
     const topM = tb.y - box.y;
@@ -151,6 +209,30 @@ EVAL_JS = """(c) => {
         text: tb.text,
         margins: { leftM, rightM, topM, bottomM },
       });
+    }
+    if (isBadge) {
+      const vertDiff = Math.abs(topM - bottomM);
+      maxBadgeVertDiff = Math.max(maxBadgeVertDiff, vertDiff);
+      if (vertDiff > 2.5) {
+        issues.push({
+          type: 'BADGE_VERTICAL_OFFCENTER',
+          role: tb.role,
+          text: tb.text,
+          topM: Number(topM.toFixed(2)),
+          bottomM: Number(bottomM.toFixed(2)),
+          diff: Number(vertDiff.toFixed(2)),
+        });
+      }
+    } else {
+      minRightHeadroom = Math.min(minRightHeadroom, rightM);
+      if (rightM < 5) {
+        issues.push({
+          type: 'INSUFFICIENT_RIGHT_HEADROOM',
+          role: tb.role,
+          text: tb.text,
+          rightM: Number(rightM.toFixed(2)),
+        });
+      }
     }
   }
 
@@ -185,7 +267,7 @@ EVAL_JS = """(c) => {
     }
   }
 
-  // 5. Bottom bar padding check (>= 14px or report exact)
+  // 5. Bottom bar padding check (>= 14px)
   const bottomBar = svg.querySelector('[data-house-role="bottom-bar"]');
   let bottomPadding = null;
   if (bottomBar) {
@@ -205,33 +287,42 @@ EVAL_JS = """(c) => {
     if (rects.length >= 2) {
       const accent = rects[1];
       const cp = accent.getAttribute('clip-path') || '';
-      const m = cp.match(/url\\(#([^)]+)\\)/);
+      const m = cp.match(/url\\\\(#([^)]+)\\\\)/);
       if (!m || !svg.getElementById(m[1])) {
         issues.push({ type: 'ROOF_CLIP_MISSING', cp });
       }
     }
   }
 
-  // 7. Desktop sibling card alignment & module item phrase integrity
+  // 7. Desktop sibling card alignment, uniform layer item style, and item phrase integrity
   const layers = Array.from(svg.querySelectorAll('[data-house-role="layer"]'));
   for (const layer of layers) {
+    const layerId = layer.getAttribute('data-layer-id');
     const mods = Array.from(layer.querySelectorAll('[data-house-role="module"]'));
     if (c.mode === 'desktop' && mods.length > 1) {
       const divYs = mods.map(m => Number(m.querySelector('line').getAttribute('y1')));
-      const titleYs = mods.map(m => {
+      if (Math.max(...divYs) - Math.min(...divYs) > 0.5) {
+        issues.push({ type: 'DIVIDER_MISALIGNED', layer: layerId, divYs });
+      }
+      // Sibling titles with the same line count must share identical baseline Y
+      const titleGroups = new Map();
+      for (const m of mods) {
         const texts = Array.from(m.querySelectorAll('text'));
         const rects = Array.from(m.querySelectorAll('rect'));
-        // Title is first text not inside badge
         const titleEl = rects.length > 1 ? texts[1] : texts[0];
-        return Number(titleEl.getAttribute('y'));
-      });
-      if (Math.max(...divYs) - Math.min(...divYs) > 0.5) {
-        issues.push({ type: 'DIVIDER_MISALIGNED', layer: layer.getAttribute('data-layer-id'), divYs });
+        const lineCnt = Math.max(1, titleEl.querySelectorAll('tspan').length);
+        const key = String(lineCnt);
+        if (!titleGroups.has(key)) titleGroups.set(key, []);
+        titleGroups.get(key).push(Number(titleEl.getAttribute('y')));
       }
-      if (Math.max(...titleYs) - Math.min(...titleYs) > 0.5) {
-        issues.push({ type: 'TITLE_MISALIGNED', layer: layer.getAttribute('data-layer-id'), titleYs });
+      for (const [lineCnt, ys] of titleGroups.entries()) {
+        if (ys.length > 1 && Math.max(...ys) - Math.min(...ys) > 0.5) {
+          issues.push({ type: 'TITLE_MISALIGNED', layer: layerId, lineCnt, titleYs: ys });
+        }
       }
     }
+
+    const layerStyles = new Set();
     for (const mod of mods) {
       const modId = mod.getAttribute('data-module-id');
       const items = c.itemsByModule[modId] || [];
@@ -241,6 +332,13 @@ EVAL_JS = """(c) => {
       if (itemsEl && items.length > 0) {
         const tspans = Array.from(itemsEl.querySelectorAll('tspan')).map(t => t.textContent);
         const lineTexts = tspans.length > 0 ? tspans : [itemsEl.textContent];
+        if (lineTexts.some(l => l.startsWith('• '))) {
+          layerStyles.add('bullet');
+        } else if (lineTexts.some(l => l.includes(' · '))) {
+          layerStyles.add('middot');
+        } else {
+          layerStyles.add('plain');
+        }
         if (!lineTexts.some(l => l.startsWith('• '))) {
           for (const item of items) {
             if (!lineTexts.some(l => l.includes(item))) {
@@ -249,6 +347,9 @@ EVAL_JS = """(c) => {
           }
         }
       }
+    }
+    if (layerStyles.size > 1 || layerStyles.has('plain')) {
+      issues.push({ type: 'MIXED_ITEM_STYLES', layer: layerId, styles: Array.from(layerStyles) });
     }
   }
 
@@ -260,15 +361,153 @@ EVAL_JS = """(c) => {
     textCount: textBoxes.length,
     minHorizMargin: Number(minHorizMargin.toFixed(1)),
     minVertMargin: Number(minVertMargin.toFixed(1)),
+    minRightHeadroom: Number(minRightHeadroom.toFixed(1)),
+    maxBadgeVertDiff: Number(maxBadgeVertDiff.toFixed(2)),
     bottomPadding: bottomPadding !== null ? Number(bottomPadding.toFixed(1)) : null,
     issues,
   };
 }"""
 
+def verify_playground(p, engine_name):
+    if engine_name == 'chromium' and os.path.exists('/usr/bin/google-chrome'):
+        browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True)
+    else:
+        browser = getattr(p, engine_name).launch(headless=True)
+
+    page = browser.new_page(viewport={'width': 1440, 'height': 900})
+    console_errors = []
+    page_errors = []
+    page.on('console', lambda msg: console_errors.append(msg.text) if msg.type == 'error' else None)
+    page.on('pageerror', lambda err: page_errors.append(str(err)))
+
+    page.goto(base_url, wait_until='networkidle')
+    page.wait_for_selector('#svg-stage svg')
+
+    # 1. Desktop Fit Width check
+    desktop_metrics = page.evaluate("""() => {
+      const stage = document.getElementById('svg-stage');
+      const svg = stage.querySelector('svg');
+      const r = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      return {
+        fitWidthActive: document.getElementById('zoom-fit-width').classList.contains('active'),
+        stageClass: stage.className,
+        hasXmlProlog: stage.innerHTML.includes('<?xml'),
+        width: r.width,
+        height: r.height,
+        vbW: vb.width,
+        vbH: vb.height,
+        scaleX: r.width / vb.width,
+        scaleY: r.height / vb.height,
+      };
+    }""")
+    assert desktop_metrics['fitWidthActive'], f"{engine_name}: Fit Width not active by default"
+    assert not desktop_metrics['hasXmlProlog'], f"{engine_name}: <?xml prolog leaked into inline HTML"
+    assert desktop_metrics['width'] >= 720, f"{engine_name}: Desktop Fit Width SVG width too small: {desktop_metrics}"
+    assert abs(desktop_metrics['scaleX'] - desktop_metrics['scaleY']) <= 0.02, f"{engine_name}: Desktop aspect distortion: {desktop_metrics}"
+
+    # 2. <img src="data:image/svg+xml,..."> load check
+    img_metrics = page.evaluate("""(svgText) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve({ ok: true, complete: img.complete, w: img.naturalWidth, h: img.naturalHeight });
+      img.onerror = () => resolve({ ok: false });
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+    })""", sample_svg)
+    assert img_metrics['ok'] and img_metrics['w'] == 1080 and img_metrics['h'] > 700, f"{engine_name}: <img> SVG data URI failed: {img_metrics}"
+
+    # 3. Desktop Fit Page check
+    page.click('#zoom-fit-page')
+    fit_page_metrics = page.evaluate("""() => {
+      const r = document.querySelector('#svg-stage svg').getBoundingClientRect();
+      return { width: r.width, height: r.height, active: document.getElementById('zoom-fit-page').classList.contains('active') };
+    }""")
+    assert fit_page_metrics['active'] and fit_page_metrics['width'] >= 300, f"{engine_name}: Fit Page failed: {fit_page_metrics}"
+
+    # 4. Mobile 375px check under BOTH fit-page and fit-width (no toothpick collapse!)
+    page.click('#viewport-mobile')
+    for zbtn in ('#zoom-fit-page', '#zoom-fit-width'):
+        page.click(zbtn)
+        mob_metrics = page.evaluate("""() => {
+          const bezel = document.querySelector('#svg-stage .phone-bezel');
+          const svg = document.querySelector('#svg-stage svg');
+          const r = svg.getBoundingClientRect();
+          const vb = svg.viewBox.baseVal;
+          return {
+            hasBezel: Boolean(bezel),
+            width: r.width,
+            height: r.height,
+            vbW: vb.width,
+            vbH: vb.height,
+            scaleX: r.width / vb.width,
+            scaleY: r.height / vb.height,
+          };
+        }""")
+        assert mob_metrics['hasBezel'], f"{engine_name}: Missing .phone-bezel in mobile mode"
+        assert mob_metrics['width'] >= 340, f"{engine_name}: Mobile SVG crushed ({zbtn}): {mob_metrics}"
+        assert abs(mob_metrics['scaleX'] - mob_metrics['scaleY']) <= 0.02, f"{engine_name}: Mobile aspect distortion ({zbtn}): {mob_metrics}"
+
+    # 5. Compare Mode: overlay alignment, badge anti-collision, and mobile Compare Mode
+    page.click('#tab-compare')
+    compare_metrics = page.evaluate("""() => {
+      const brokenSvg = document.querySelector('#compare-broken-canvas svg:first-child');
+      const overlaySvg = document.querySelector('#compare-broken-canvas .lint-overlay-svg');
+      const br = brokenSvg.getBoundingClientRect();
+      const or = overlaySvg.getBoundingClientRect();
+      const badgeRects = Array.from(overlaySvg.querySelectorAll('.lint-overlay-item')).map((g) => {
+        const rects = g.querySelectorAll('rect');
+        const pill = rects[rects.length - 1];
+        return {
+          x: Number(pill.getAttribute('x')),
+          y: Number(pill.getAttribute('y')),
+          w: Number(pill.getAttribute('width')),
+          h: Number(pill.getAttribute('height')),
+        };
+      });
+      let badgeOverlaps = 0;
+      for (let i = 0; i < badgeRects.length; i++) {
+        for (let j = i + 1; j < badgeRects.length; j++) {
+          const a = badgeRects[i], b = badgeRects[j];
+          if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) {
+            badgeOverlaps++;
+          }
+        }
+      }
+      const cleanCanvas = document.getElementById('compare-clean-canvas');
+      const cleanBezel = cleanCanvas.querySelector('.phone-bezel');
+      const cleanSvg = cleanCanvas.querySelector('svg');
+      const cr = cleanSvg.getBoundingClientRect();
+      const cvb = cleanSvg.viewBox.baseVal;
+      return {
+        overlayAlignDx: Math.abs(br.width - or.width),
+        overlayAlignDy: Math.abs(br.height - or.height),
+        badgeCount: badgeRects.length,
+        badgeOverlaps,
+        cleanHasBezel: Boolean(cleanBezel),
+        cleanWidth: cr.width,
+        cleanScaleDiff: Math.abs(cr.width / cvb.width - cr.height / cvb.height),
+        cleanScrolls: cleanCanvas.scrollHeight > cleanCanvas.clientHeight,
+      };
+    }""")
+    assert compare_metrics['overlayAlignDx'] <= 2 and compare_metrics['overlayAlignDy'] <= 2, f"{engine_name}: Overlay misaligned: {compare_metrics}"
+    assert compare_metrics['badgeOverlaps'] == 0, f"{engine_name}: Overlapping overlay badges: {compare_metrics}"
+    assert compare_metrics['cleanHasBezel'] and compare_metrics['cleanWidth'] >= 340 and compare_metrics['cleanScaleDiff'] <= 0.02, f"{engine_name}: Compare mobile broken: {compare_metrics}"
+
+    browser.close()
+    assert len(console_errors) == 0, f"{engine_name} console errors: {console_errors}"
+    assert len(page_errors) == 0, f"{engine_name} page errors: {page_errors}"
+    return {
+        'engine': engine_name,
+        'desktopWidth': round(desktop_metrics['width'], 1),
+        'mobileWidth': round(mob_metrics['width'], 1),
+        'overlayBadges': compare_metrics['badgeCount'],
+        'badgeOverlaps': compare_metrics['badgeOverlaps'],
+    }
+
 results = []
+browser_results = []
 with sync_playwright() as p:
     exe = '/usr/bin/google-chrome'
-    browser = p.chromium.launch(executable_path=exe, headless=True) if __import__('os').path.exists(exe) else p.chromium.launch(headless=True)
+    browser = p.chromium.launch(executable_path=exe, headless=True) if os.path.exists(exe) else p.chromium.launch(headless=True)
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     page.set_content('<!doctype html><html><body style="margin:0;padding:0;"></body></html>')
     for c in cases:
@@ -276,33 +515,44 @@ with sync_playwright() as p:
         results.append(res)
     browser.close()
 
-print(json.dumps(results, ensure_ascii=False))
+    for eng in ('chromium', 'webkit', 'firefox'):
+        browser_results.append(verify_playground(p, eng))
+
+print(json.dumps({'svgResults': results, 'browserResults': browser_results}, ensure_ascii=False))
 `;
 
-const chromeBin = existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '';
-let results;
-
+let output;
 try {
-  const res = spawnSync('python3', ['-c', pyScript, payloadPath], {
-    encoding: 'utf8',
-    maxBuffer: 20 * 1024 * 1024,
+  const res = await new Promise((resolve, reject) => {
+    const child = spawn('python3', ['-c', pyScript, payloadPath], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
   if (res.status !== 0) {
     throw new Error(`Python Playwright verifier failed (exit ${res.status}):\n${res.stderr || res.stdout}`);
   }
-  results = JSON.parse(res.stdout);
+  output = JSON.parse(res.stdout);
 } finally {
+  server.close();
   rmSync(workDir, { recursive: true, force: true });
 }
 
-void chromeBin;
-
 let totalIssues = 0;
-console.log(`Verified ${results.length} compiled SVGs via real Chromium getBBox():`);
-for (const r of results) {
+console.log(`Verified ${output.svgResults.length} compiled SVGs via real Chromium getBBox():`);
+for (const r of output.svgResults) {
   const status = r.issues.length === 0 ? 'PASS' : 'FAIL';
   console.log(
-    `  [${status}] ${r.id} (${r.locale}, ${r.mode}) ${r.viewBox.width}x${r.viewBox.height} · ${r.textCount} texts · minH=${r.minHorizMargin}px minV=${r.minVertMargin}px bottomPad=${r.bottomPadding}px`,
+    `  [${status}] ${r.id} (${r.locale}, ${r.mode}) ${r.viewBox.width}x${r.viewBox.height} · ${r.textCount} texts · minH=${r.minHorizMargin}px minRight=${r.minRightHeadroom}px badgeDiff=${r.maxBadgeVertDiff}px bottomPad=${r.bottomPadding}px`,
   );
   if (r.issues.length > 0) {
     totalIssues += r.issues.length;
@@ -310,8 +560,15 @@ for (const r of results) {
   }
 }
 
+console.log(`\nVerified live Playground DOM across ${output.browserResults.length} browser engines:`);
+for (const br of output.browserResults) {
+  console.log(
+    `  [PASS] ${br.engine}: desktopWidth=${br.desktopWidth}px mobileWidth=${br.mobileWidth}px overlayBadges=${br.overlayBadges} overlaps=${br.badgeOverlaps}`,
+  );
+}
+
 if (totalIssues > 0) {
   console.error(`\nFAILED: ${totalIssues} real DOM getBBox() issue(s) found.`);
   process.exit(1);
 }
-console.log(`\nALL ${results.length} SVGs PASSED real Chromium getBBox() verification (0 overflows, 0 overlaps, 0 mid-phrase splits).`);
+console.log(`\nALL ${output.svgResults.length} SVGs and ${output.browserResults.length} browser engines PASSED verification.`);

@@ -13,7 +13,7 @@ type InputTab = 'spec' | 'raw-svg';
 type PreviewTab = 'preview' | 'compare' | 'mermaid' | 'diagnostics';
 type LocaleSwitch = 'en' | 'zh';
 type ViewportMode = 'desktop' | 'mobile';
-type ZoomMode = 'fit' | '100';
+type ZoomMode = 'fit-width' | 'fit-page' | '100';
 
 interface AppState {
   exampleId: string;
@@ -40,7 +40,7 @@ const THEME_LABELS_ZH: Record<ThemeId, string> = {
 const UI_COPY = {
   en: {
     pageTitle: 'house-diagram — Goal-Driven Capability House Compiler & Visual SVG Linter',
-    brandKicker: 'v1.2.0 · ZERO-SERVER',
+    brandKicker: 'v1.3.0 · ZERO-SERVER',
     brandSub: 'Goal-Driven Capability House Compiler & Visual SVG Linter',
     themeFromSpec: 'Theme: From Spec',
     viewportDesktop: 'Desktop 1080px',
@@ -55,15 +55,18 @@ const UI_COPY = {
     compareRepairHint: 'Turn the broken AI SVG on the left into a live, editable 0-error House YAML spec:',
     repairSvgBtn: 'Convert Broken SVG → Clean House Spec',
     repairToast: (beforeErr: number, afterErr: number, rescued: number, flagged: number) =>
-      `Converted Broken SVG → Clean House Spec: ${beforeErr} errors -> ${afterErr} errors (${rescued} rescued · ${flagged} flagged)`,
+      `Converted Broken SVG → Clean House Spec: ${beforeErr} errors → ${afterErr} errors (${rescued} rescued · ${flagged} flagged)`,
     customStructurePill: (layers: number, modules: number) => `Repaired Spec (${layers} layers · ${modules} modules)`,
     tabPreview: 'Rendered SVG',
     tabCompare: 'Broken AI SVG vs Clean',
     tabMermaid: 'Mermaid',
     tabDiagnostics: 'Lint JSON',
-    zoomFit: 'Fit View',
+    zoomFitWidth: 'Fit Width',
+    zoomFitPage: 'Fit Page',
     zoom100: '100%',
     toggleOverlay: 'Lint Overlay',
+    overlayMobileHint: (n: number) =>
+      `Tip: ${n} mobile-font diagnostic(s) hidden on canvas to keep labels clear — click a diagnostic card below to highlight.`,
     copySvg: 'Copy SVG',
     copyMmd: 'Copy .mmd',
     exportSvg: 'Export .svg',
@@ -103,7 +106,7 @@ const UI_COPY = {
   },
   zh: {
     pageTitle: 'house-diagram — 目标驱动能力屋架构图编译器与独立 SVG 视觉校验器',
-    brandKicker: 'v1.2.0 · 零服务端',
+    brandKicker: 'v1.3.0 · 零服务端',
     brandSub: '目标驱动能力屋编译器与独立 SVG 视觉校验器',
     themeFromSpec: '主题：跟随规范',
     viewportDesktop: '桌面 1080px',
@@ -118,15 +121,18 @@ const UI_COPY = {
     compareRepairHint: '将左侧缺陷 AI SVG 一键转为可实时编辑的 0 错误能力屋 YAML 规范：',
     repairSvgBtn: '一键转为可编译 House YAML',
     repairToast: (beforeErr: number, afterErr: number, rescued: number, flagged: number) =>
-      `已将缺陷 SVG 转为洁净能力屋规范：${beforeErr} errors -> ${afterErr} errors（恢复 ${rescued} 项 · 标记待补 ${flagged} 项）`,
+      `已将缺陷 SVG 转为洁净能力屋规范：${beforeErr} errors → ${afterErr} errors（恢复 ${rescued} 项 · 标记待补 ${flagged} 项）`,
     customStructurePill: (layers: number, modules: number) => `已修复规范 (${layers} 层 · ${modules} 模块)`,
     tabPreview: '渲染 SVG',
     tabCompare: '缺陷 SVG vs 编译输出',
     tabMermaid: 'Mermaid 源码',
     tabDiagnostics: '校验 JSON',
-    zoomFit: '适应视口',
+    zoomFitWidth: '适应宽度',
+    zoomFitPage: '整页缩览',
     zoom100: '100% 原寸',
     toggleOverlay: '问题红框高亮',
+    overlayMobileHint: (n: number) =>
+      `提示：为避免遮挡标签，画布默认隐藏 ${n} 条移动端字号框；点击下方诊断卡片即可高亮定位。`,
     copySvg: '复制 SVG',
     copyMmd: '复制 .mmd',
     exportSvg: '导出 .svg',
@@ -180,43 +186,185 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildOverlaySvg(viewBox: Box | null, diagnostics: LintDiagnostic[], selectedIdx: number | null): string {
-  if (!viewBox) return '';
-  const items = diagnostics
+function stripXmlPrologForHtml(svgMarkup: string): string {
+  return svgMarkup.replace(/^\s*<\?xml\b[^?]*\?>\s*/i, '');
+}
+
+interface OverlayGroup {
+  bounds: Box;
+  indices: number[];
+  severity: 'error' | 'warning' | 'info';
+  isSelected: boolean;
+  relatedBoundsList: Box[];
+}
+
+function boxesCloseWithin(a: Box, b: Box, tol = 6): boolean {
+  return (
+    Math.abs(a.x - b.x) <= tol &&
+    Math.abs(a.y - b.y) <= tol &&
+    Math.abs(a.width - b.width) <= tol &&
+    Math.abs(a.height - b.height) <= tol
+  );
+}
+
+function rectsOverlap(a: Box, b: Box, pad = 2): boolean {
+  return (
+    a.x < b.x + b.width + pad &&
+    a.x + a.width + pad > b.x &&
+    a.y < b.y + b.height + pad &&
+    a.y + a.height + pad > b.y
+  );
+}
+
+function buildOverlaySvg(
+  viewBox: Box | null,
+  diagnostics: LintDiagnostic[],
+  selectedIdx: number | null,
+): { svg: string; hiddenMobileCount: number } {
+  const withBounds = diagnostics
     .map((diag, idx) => ({ diag, idx }))
     .filter(({ diag }) => diag.bounds && diag.bounds.width > 0 && diag.bounds.height > 0);
 
-  if (items.length === 0) return '';
+  const visibleItems = withBounds.filter(
+    ({ diag, idx }) => diag.category !== 'mobile' || selectedIdx === idx,
+  );
+  const hiddenMobileCount = withBounds.filter(
+    ({ diag, idx }) => diag.category === 'mobile' && selectedIdx !== idx,
+  ).length;
 
-  const shapes = items
-    .map(({ diag, idx }) => {
-      const b = diag.bounds!;
-      const isSelected = selectedIdx === idx;
-      const stroke = diag.severity === 'error' ? '#dc2626' : '#d97706';
-      const fill = diag.severity === 'error' ? 'rgba(220, 38, 38, 0.14)' : 'rgba(217, 119, 6, 0.14)';
-      const sw = isSelected ? 3 : 1.75;
-      const rel = diag.relatedBounds
-        ? `<rect x="${diag.relatedBounds.x}" y="${diag.relatedBounds.y}" width="${diag.relatedBounds.width}" height="${diag.relatedBounds.height}" fill="none" stroke="${stroke}" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>`
-        : '';
-      return `<g class="lint-overlay-item" data-diag-index="${idx}">
-        ${rel}
+  if (!viewBox || visibleItems.length === 0) {
+    return { svg: '', hiddenMobileCount };
+  }
+
+  // Merge co-located overlay boxes whose coordinates match within 6px
+  const groups: OverlayGroup[] = [];
+  for (const { diag, idx } of visibleItems) {
+    const b = diag.bounds!;
+    const existing = groups.find((g) => boxesCloseWithin(g.bounds, b, 6));
+    if (existing) {
+      existing.indices.push(idx);
+      if (diag.severity === 'error') existing.severity = 'error';
+      if (selectedIdx === idx) existing.isSelected = true;
+      if (diag.relatedBounds) existing.relatedBoundsList.push(diag.relatedBounds);
+    } else {
+      groups.push({
+        bounds: { ...b },
+        indices: [idx],
+        severity: diag.severity,
+        isSelected: selectedIdx === idx,
+        relatedBoundsList: diag.relatedBounds ? [diag.relatedBounds] : [],
+      });
+    }
+  }
+
+  // Deterministic badge anti-collision offset pass
+  const placedBadges: Box[] = [];
+  const bh = 15;
+
+  const shapes = groups
+    .map((g) => {
+      const b = g.bounds;
+      const label = g.indices.map((i) => i + 1).join(',');
+      const bw = Math.max(22, Math.ceil(label.length * 6.5 + 10));
+      const baseX = Math.max(0, Math.min(Math.max(0, viewBox.width - bw), b.x));
+      const baseY = Math.max(0, b.y - bh - 2);
+
+      const candidates: Array<{ x: number; y: number }> = [
+        { x: baseX, y: baseY },
+        { x: Math.min(Math.max(0, viewBox.width - bw), baseX + bw + 4), y: baseY },
+        { x: baseX, y: Math.max(0, baseY - (bh + 3)) },
+        { x: baseX, y: Math.min(Math.max(0, viewBox.height - bh), b.y + b.height + 3) },
+        { x: Math.max(0, baseX - (bw + 4)), y: baseY },
+      ];
+
+      // Add deterministic horizontal scan around box if close neighbors are crowded
+      for (let step = 1; step <= 8; step += 1) {
+        candidates.push({
+          x: Math.min(Math.max(0, viewBox.width - bw), baseX + step * (bw + 4)),
+          y: baseY,
+        });
+        candidates.push({
+          x: Math.min(Math.max(0, viewBox.width - bw), baseX + step * (bw + 4)),
+          y: Math.max(0, baseY - (bh + 3)),
+        });
+        candidates.push({
+          x: baseX,
+          y: Math.max(0, baseY - (step + 1) * (bh + 3)),
+        });
+      }
+
+      let pillPos = candidates[0]!;
+      let placed = false;
+      for (const cand of candidates) {
+        const box: Box = { x: cand.x, y: cand.y, width: bw, height: bh };
+        if (!placedBadges.some((p) => rectsOverlap(p, box, 2))) {
+          pillPos = cand;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        // Guaranteed non-overlapping fallback scan
+        outer: for (let yy = 2; yy <= Math.max(2, viewBox.height - bh); yy += bh + 3) {
+          for (let xx = 2; xx <= Math.max(2, viewBox.width - bw); xx += bw + 4) {
+            const box: Box = { x: xx, y: yy, width: bw, height: bh };
+            if (!placedBadges.some((p) => rectsOverlap(p, box, 2))) {
+              pillPos = { x: xx, y: yy };
+              break outer;
+            }
+          }
+        }
+      }
+      placedBadges.push({ x: pillPos.x, y: pillPos.y, width: bw, height: bh });
+
+      const stroke = g.severity === 'error' ? '#dc2626' : '#d97706';
+      const fill = g.severity === 'error' ? 'rgba(220, 38, 38, 0.14)' : 'rgba(217, 119, 6, 0.14)';
+      const sw = g.isSelected ? 3 : 1.75;
+      const clickIdx = g.indices.includes(selectedIdx ?? -1) ? selectedIdx! : g.indices[0]!;
+      const rels = g.relatedBoundsList
+        .map(
+          (rb) =>
+            `<rect x="${rb.x}" y="${rb.y}" width="${rb.width}" height="${rb.height}" fill="none" stroke="${stroke}" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>`,
+        )
+        .join('');
+      const movedDist = Math.hypot(pillPos.x - baseX, pillPos.y - baseY);
+      const leader =
+        movedDist > 10
+          ? `<line x1="${pillPos.x + bw / 2}" y1="${pillPos.y + bh / 2}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="1" stroke-dasharray="2 2" opacity="0.8"/>`
+          : '';
+
+      return `<g class="lint-overlay-item" data-diag-index="${clickIdx}">
+        ${rels}
+        ${leader}
         <rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" rx="2"/>
-        <rect x="${b.x}" y="${Math.max(0, b.y - 16)}" width="22" height="15" rx="3" fill="${stroke}"/>
-        <text x="${b.x + 11}" y="${Math.max(11, b.y - 5)}" fill="#ffffff" font-size="10" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">${idx + 1}</text>
+        <rect x="${pillPos.x}" y="${pillPos.y}" width="${bw}" height="${bh}" rx="3" fill="${stroke}"/>
+        <text x="${pillPos.x + bw / 2}" y="${pillPos.y + 11}" fill="#ffffff" font-size="10" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">${escapeHtml(label)}</text>
       </g>`;
     })
     .join('\n');
 
-  return `<svg class="lint-overlay-svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${shapes}</svg>`;
+  return {
+    svg: `<svg class="lint-overlay-svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${shapes}</svg>`,
+    hiddenMobileCount,
+  };
 }
 
-function wrapSvgLayer(svgMarkup: string, overlayMarkup: string, viewBox: Box | null): string {
+function wrapSvgLayer(
+  svgMarkup: string,
+  overlayMarkup: string,
+  viewBox: Box | null,
+  mobileBezel = false,
+): string {
+  const inlineSvg = stripXmlPrologForHtml(svgMarkup);
+  let layerHtml: string;
   if (!viewBox || viewBox.width <= 0 || viewBox.height <= 0) {
-    return `<div class="svg-layer-wrap">${svgMarkup}${overlayMarkup}</div>`;
+    layerHtml = `<div class="svg-layer-wrap">${inlineSvg}${overlayMarkup}</div>`;
+  } else {
+    const ratio = (viewBox.width / viewBox.height).toFixed(6);
+    const styleAttr = `--vb-w: ${viewBox.width}; --vb-h: ${viewBox.height}; --vb-ratio: ${ratio}; --vb-w-px: ${viewBox.width}px;`;
+    layerHtml = `<div class="svg-layer-wrap has-viewbox" style="${styleAttr}">${inlineSvg}${overlayMarkup}</div>`;
   }
-  const ratio = (viewBox.width / viewBox.height).toFixed(6);
-  const styleAttr = `--vb-w: ${viewBox.width}; --vb-h: ${viewBox.height}; --vb-ratio: ${ratio}; --vb-w-px: ${viewBox.width}px; aspect-ratio: ${viewBox.width} / ${viewBox.height};`;
-  return `<div class="svg-layer-wrap has-viewbox" style="${styleAttr}">${svgMarkup}${overlayMarkup}</div>`;
+  return mobileBezel ? `<div class="phone-bezel">${layerHtml}</div>` : layerHtml;
 }
 
 function renderDiagnosticList(
@@ -304,7 +452,7 @@ function initApp(): void {
     locale: initialLocale,
     themeOverride: 'spec',
     viewport: 'desktop',
-    zoomMode: 'fit',
+    zoomMode: 'fit-width',
     inputTab: 'spec',
     previewTab: 'preview',
     showOverlay: true,
@@ -378,7 +526,8 @@ function initApp(): void {
     el('tab-compare').textContent = copy.tabCompare;
     el('tab-mermaid').textContent = copy.tabMermaid;
     el('tab-diagnostics').textContent = copy.tabDiagnostics;
-    el('zoom-fit').textContent = copy.zoomFit;
+    el('zoom-fit-width').textContent = copy.zoomFitWidth;
+    el('zoom-fit-page').textContent = copy.zoomFitPage;
     el('zoom-100').textContent = copy.zoom100;
     el('toggle-overlay').textContent = copy.toggleOverlay;
     el('btn-copy-svg').textContent = copy.copySvg;
@@ -404,7 +553,8 @@ function initApp(): void {
 
     el('viewport-desktop').classList.toggle('active', state.viewport === 'desktop');
     el('viewport-mobile').classList.toggle('active', state.viewport === 'mobile');
-    el('zoom-fit').classList.toggle('active', state.zoomMode === 'fit');
+    el('zoom-fit-width').classList.toggle('active', state.zoomMode === 'fit-width');
+    el('zoom-fit-page').classList.toggle('active', state.zoomMode === 'fit-page');
     el('zoom-100').classList.toggle('active', state.zoomMode === '100');
 
     el('input-tab-spec').classList.toggle('active', state.inputTab === 'spec');
@@ -541,26 +691,46 @@ function initApp(): void {
     mermaidPane.hidden = state.previewTab !== 'mermaid';
     diagPane.hidden = state.previewTab !== 'diagnostics';
 
-    const zoomClass = state.zoomMode === 'fit' ? 'zoom-fit' : 'zoom-100';
+    const zoomClass =
+      state.zoomMode === 'fit-width'
+        ? 'zoom-fit-width'
+        : state.zoomMode === 'fit-page'
+          ? 'zoom-fit-page'
+          : 'zoom-100';
 
     if (state.previewTab === 'preview') {
       const stage = el('svg-stage');
+      const hintEl = el('preview-overlay-hint');
       if (state.inputTab === 'raw-svg') {
         stage.className = `svg-stage ${zoomClass} viewport-desktop`;
-        const overlay = state.showOverlay
+        const overlayRes = state.showOverlay
           ? buildOverlaySvg(rawSvgLint.metrics.viewBox, rawSvgLint.diagnostics, state.selectedDiagIndex)
-          : '';
-        stage.innerHTML = wrapSvgLayer(state.rawSvgText, overlay, rawSvgLint.metrics.viewBox);
+          : { svg: '', hiddenMobileCount: 0 };
+        stage.innerHTML = wrapSvgLayer(state.rawSvgText, overlayRes.svg, rawSvgLint.metrics.viewBox, false);
+        hintEl.hidden = overlayRes.hiddenMobileCount === 0;
+        if (overlayRes.hiddenMobileCount > 0) {
+          hintEl.textContent = copy.overlayMobileHint(overlayRes.hiddenMobileCount);
+        }
       } else if (compiledSvg) {
         stage.className = `svg-stage ${zoomClass} viewport-${state.viewport}`;
-        const overlay =
+        const overlayRes =
           state.showOverlay && compiledLint
             ? buildOverlaySvg(compiledLint.metrics.viewBox, compiledLint.diagnostics, state.selectedDiagIndex)
-            : '';
-        stage.innerHTML = wrapSvgLayer(compiledSvg, overlay, compiledLint?.metrics.viewBox ?? null);
+            : { svg: '', hiddenMobileCount: 0 };
+        stage.innerHTML = wrapSvgLayer(
+          compiledSvg,
+          overlayRes.svg,
+          compiledLint?.metrics.viewBox ?? null,
+          state.viewport === 'mobile',
+        );
+        hintEl.hidden = overlayRes.hiddenMobileCount === 0;
+        if (overlayRes.hiddenMobileCount > 0) {
+          hintEl.textContent = copy.overlayMobileHint(overlayRes.hiddenMobileCount);
+        }
       } else {
         stage.className = 'svg-stage';
         stage.innerHTML = `<div class="compile-error-box">${renderDiagnosticList(mappedSemanticDiags, null, state.locale)}</div>`;
+        hintEl.hidden = true;
       }
       el('inline-diag-drawer').innerHTML = renderDiagnosticList(
         state.inputTab === 'raw-svg' ? rawSvgLint.diagnostics : compiledLint?.diagnostics ?? mappedSemanticDiags,
@@ -568,19 +738,28 @@ function initApp(): void {
         state.locale,
       );
     } else if (state.previewTab === 'compare') {
-      const brokenOverlay = state.showOverlay
+      const brokenOverlayRes = state.showOverlay
         ? buildOverlaySvg(rawSvgLint.metrics.viewBox, rawSvgLint.diagnostics, state.selectedDiagIndex)
-        : '';
+        : { svg: '', hiddenMobileCount: 0 };
       el('compare-broken-canvas').innerHTML = wrapSvgLayer(
         state.rawSvgText,
-        brokenOverlay,
+        brokenOverlayRes.svg,
         rawSvgLint.metrics.viewBox,
+        false,
       );
-      el('compare-clean-canvas').innerHTML = wrapSvgLayer(
+      const cleanCanvas = el('compare-clean-canvas');
+      cleanCanvas.classList.toggle('is-mobile', state.viewport === 'mobile');
+      cleanCanvas.innerHTML = wrapSvgLayer(
         compiledSvg,
         '',
         compiledLint?.metrics.viewBox ?? null,
+        state.viewport === 'mobile',
       );
+      const compareHint = el('compare-overlay-hint');
+      compareHint.hidden = brokenOverlayRes.hiddenMobileCount === 0;
+      if (brokenOverlayRes.hiddenMobileCount > 0) {
+        compareHint.textContent = copy.overlayMobileHint(brokenOverlayRes.hiddenMobileCount);
+      }
       el('compare-broken-diags').innerHTML = renderDiagnosticList(
         rawSvgLint.diagnostics,
         state.selectedDiagIndex,
@@ -662,8 +841,13 @@ function initApp(): void {
     update();
   });
 
-  el('zoom-fit').addEventListener('click', () => {
-    state.zoomMode = 'fit';
+  el('zoom-fit-width').addEventListener('click', () => {
+    state.zoomMode = 'fit-width';
+    update();
+  });
+
+  el('zoom-fit-page').addEventListener('click', () => {
+    state.zoomMode = 'fit-page';
     update();
   });
 
