@@ -66,34 +66,34 @@ Three design decisions shaped the implementation and could reasonably have gone 
 
 ## Walkthrough: Compiler, Linter, Repair Loop, and Static Playground
 
-All core modules (`src/dsl/`, `src/compiler/`, `src/linter/`) share zero Node built-ins so the Node 24 CLI (`bin/house-diagram.mjs`) and the static GitHub Pages playground (`docs/playground.js`, bundled to `240.2 KB` with zero external runtime CDNs) run identical code.
+All core modules (`src/dsl/`, `src/compiler/`, `src/linter/`) share zero Node built-ins so the Node 24 CLI (`bin/house-diagram.mjs`) and the static GitHub Pages playground (`docs/playground.js`, bundled to `307.8 KB` with zero external runtime CDNs) run identical code. In `v2.0.0`, the compiler also supports an opt-in `density: poster` mode on a `1440px` desktop canvas—adding `roof.metrics`, sectioned rails, sub-domain `groups`, semantic module `tone`/`pills`/`meta`, split-stem inter-layer `flowLabel`s, and `bottomBar.pillars`—while preserving 100% backwards compatibility with `v1.x` `standard` (`1080px`) specs.
 
 Running `house-diagram lint examples/broken-ai-sample.svg --json` against a fixture combining real-world AI SVG defects catches **23 errors and 2 warnings** across **11 rule codes** (`IMG_EXTERNAL_FONT_IMPORT`, `UNDEFINED_URL_REF`, `CSS_SELECTOR_TYPO`, `CSS_UNUSED_SELECTOR`, `TEXT_OVERFLOW_CARD`, `TSPAN_LINE_COLLAPSE`, `BOX_OVERLAP`, `TEXT_OVERLAP`, `MOBILE_FONT_SUBOPTIMAL`, `MOBILE_FONT_TOO_SMALL`, `LOW_CONTRAST`), while flagging the `960×540` canvas's `9px` caption shrinking to `3.52px` at `375px`.
 
 Running `house-diagram repair examples/broken-ai-sample.svg -o repaired.house.yaml --compile clean.svg --responsive --json` (or clicking **Convert Broken SVG → Clean House Spec** / **一键转为可编译 House YAML** in the playground) rescues the title, card headers, CJK + Ambiguous-Width strings (`同步→校验—归档与恢复「全链路」`), multi-line `<tspan>` items, and bottom invariant, flags the generic `"System Architecture"` roof with `[ADD TENSION]` and groups the cards into a `3`-layer starter House YAML that compiles with **0 errors and 0 warnings**.
 
-![house-diagram split-pane playground showing live YAML compilation for Multi-Domain Commerce Platform](./screenshots/hero.webp)
-*Split-pane playground (`docs/index.html`) running entirely client-side with `Fit View / 100%` zoom, inline card badges, and bilingual EN/ZH parity verification.*
+![house-diagram v2.0.0 playground compiling 1440px Global Commerce OS poster](./screenshots/hero.webp)
+*Split-pane playground (`docs/index.html`) running entirely client-side with `Fit Width / Fit Page / 100%` zoom, dynamic `Poster 1440px / Desktop 1080px` switching, sub-domain groups, and bilingual EN/ZH parity verification.*
 
-By contrast, compiling all 5 built-in architecture examples (`multi-domain-commerce`, `ai-gateway`, `comment-101`, `seo-geo-loop`, `incentive-ledger`) and all 5 Chinese bilingual siblings across all 5 WCAG-checked themes passes strict linting with **0 errors and 0 warnings**, the 23-test `node --test` suite verifies parser equivalence, Ambiguous-Width pricing, `>= 1.14x` bold scaling, phrase-atomic `·` wrapping, kinsoku line breaking, sibling card alignment, roof `<clipPath>` geometry, `>= 14px` bottom-bar padding, multi-line `<tspan>` bounds, `<g transform>` coordinates, alpha-composited contrast, `extractHouseSpecFromSvg` repair round-trips, and CLI exits, and `npm run verify:bbox` validates all 20 compiled SVGs in real headless Chromium (`text.getBBox()`) with 0 overflows and 0 overlaps.
+By contrast, compiling all **7** built-in architecture examples (`global-commerce-os`, `production-ai-agent-platform`, `multi-domain-commerce`, `ai-gateway`, `comment-101`, `seo-geo-loop`, `incentive-ledger`) and all **7** Chinese bilingual siblings across all 5 WCAG-checked themes passes strict linting with **0 errors and 0 warnings**; the **29**-test `node --test` suite verifies parser equivalence, Ambiguous-Width pricing, `>= 1.14x` bold & mono scaling, phrase-atomic `·` wrapping, kinsoku line breaking, sibling card alignment, poster sub-domain groups and split-stem flow connectors, nested Mermaid subgraphs, roof `<clipPath>` geometry, `>= 14px` bottom-bar padding, multi-line `<tspan>` bounds, `<g transform>` coordinates, alpha-composited contrast, `extractHouseSpecFromSvg` repair round-trips, and CLI exits; and `npm run verify:bbox` validates all **28** compiled SVGs in real headless Chromium (`text.getBBox()`) plus live Playwright UI checks across Chromium, WebKit, and Firefox with 0 overflows and 0 overlaps.
 
-![Bilingual Chinese playground showing AI Gateway & Quota Router with Chinese UI chrome](./screenshots/hero-zh.webp)
+![Bilingual Chinese playground showing Global Commerce OS 1440px poster with Chinese UI chrome](./screenshots/hero-zh.webp)
 *Full ZH/EN bilingual playground (`?lang=zh`) switching both diagram specs and UI chrome with phrase-atomic `·` item wrapping.*
 
 ![Side-by-side comparison of Broken AI SVG with red bounding overlays vs clean compiled House Diagram](./screenshots/linter-comparison.webp)
 *Broken AI-generated SVG (23 errors, 2 warnings with interactive bounding overlays) alongside clean compiled output and one-click repair to House YAML.*
 
-![Mobile 375px reflow preview showing AI Gateway & Quota Router passing the legibility check](./screenshots/mobile-preview.webp)
-*Switching to `Mobile 375px` reflows rails and module cards vertically at `1.00x` scale with `10.5px` minimum effective typography.*
+![Mobile 375px reflow preview showing Production AI Agent Platform passing the legibility check](./screenshots/mobile-preview.webp)
+*Switching to `Mobile 375px` reflows rails, groups, and module cards vertically at `1.00x` scale with `10.5px` minimum effective typography.*
 
 ## Status, Limitations, and Scope Boundaries
 
-`house-diagram` is at `v1.2.0` (MIT). The CLI (`compile`, `lint`, `repair`, `mermaid`, `check`, `compare`, `init`), compiler, linter, SVG-to-House-Spec extractor, portable skill (`skills/house-diagram/SKILL.md`), Chromium `getBBox()` verification script (`scripts/verify-svg-bbox.mjs`), `npm pack --dry-run` gate, and bilingual static playground are live and covered by CI on Node 24.
+`house-diagram` is at `v2.0.0` (MIT). The CLI (`compile`, `lint`, `repair`, `mermaid`, `check`, `compare`, `init`), standard + poster compilers, linter, SVG-to-House-Spec extractor, portable skill (`skills/house-diagram/SKILL.md`), multi-engine Chromium/WebKit/Firefox `verify-svg-bbox.mjs` gate, `npm pack --dry-run` gate, and bilingual static playground are live and covered by CI on Node 24.
 
 Known limitations are direct consequences of staying browserless and lightweight:
 - The pure TypeScript XML/CSS parser supports standard `<svg>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<path>`, `<text>`, `<tspan>`, `<g transform>`, `<defs>`, `<clipPath>`, and class/ID/descendant rules; it does not evaluate `<use>` shadow trees, arbitrary CSS `:nth-child` selectors, or `<textPath>` curves.
 - Glyph width estimation uses calibrated Unicode metrics rather than loading platform font files via HarfBuzz; unusually wide display fonts not in standard sans/CJK stacks can still differ slightly from estimates.
-- Desktop `1080px` posters still fail the default `375px` mobile legibility check when inspected alone (`~3.47px` effective small labels)—deliberately nudging authors to pair desktop SVGs with `--mobile` variants via `<picture>` or pass `--viewport desktop` explicitly.
+- Desktop `1080px` and `1440px` posters still fail the default `375px` mobile legibility check when inspected alone—deliberately nudging authors to pair desktop SVGs with `--mobile` variants via `<picture>` or pass `--viewport desktop` explicitly.
 
 What `house-diagram` deliberately does **not** do:
 - It does **not** replace Mermaid, D2, or PlantUML for sequence diagrams, decision trees, call graphs, or state machines.

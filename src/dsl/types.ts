@@ -25,12 +25,26 @@ export interface SemanticDiagnostic {
   repairHint: string;
 }
 
+export type DensityMode = 'standard' | 'poster';
+export type ModuleTone = 'default' | 'accent' | 'info' | 'warn' | 'ok';
+
 export interface ModuleSpec {
   id: string;
   title: string;
   badge?: string;
   accent?: boolean;
+  tone?: ModuleTone;
   items: string[];
+  pills?: string[];
+  meta?: string;
+}
+
+export interface GroupSpec {
+  id: string;
+  title: string;
+  badge?: string;
+  tone?: ModuleTone;
+  modules: ModuleSpec[];
 }
 
 export interface LayerSpec {
@@ -38,7 +52,15 @@ export interface LayerSpec {
   title: string;
   subtitle?: string;
   badge?: string;
+  columns?: number;
+  flowLabel?: string;
+  groups?: GroupSpec[];
   modules: ModuleSpec[];
+}
+
+export interface RailSectionSpec {
+  title: string;
+  items: string[];
 }
 
 export interface RailSpec {
@@ -46,6 +68,12 @@ export interface RailSpec {
   title: string;
   subtitle?: string;
   items: string[];
+  sections?: RailSectionSpec[];
+}
+
+export interface InvariantPillarSpec {
+  title: string;
+  detail: string;
 }
 
 export interface HouseSpec {
@@ -55,9 +83,11 @@ export interface HouseSpec {
   subtitle?: string;
   locale: 'en' | 'zh-CN';
   theme: ThemeId;
+  density?: DensityMode;
   roof: {
     label: string;
     goal: string;
+    metrics?: string[];
   };
   leftRail?: RailSpec;
   layers: LayerSpec[];
@@ -66,7 +96,13 @@ export interface HouseSpec {
     label: string;
     invariant: string;
     note?: string;
+    pillars?: InvariantPillarSpec[];
   };
+}
+
+export function getLayerModules(layer: LayerSpec): ModuleSpec[] {
+  const grouped = layer.groups ? layer.groups.flatMap((group) => group.modules) : [];
+  return [...grouped, ...layer.modules];
 }
 
 export interface RawRailCheck {

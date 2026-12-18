@@ -7,6 +7,872 @@ export interface BuiltinExample {
   zhYaml: string;
 }
 
+export const GLOBAL_COMMERCE_OS_YAML = `id: global-commerce-os
+kicker: CAPABILITY HOUSE · HIGH-DENSITY ENTERPRISE ARCHITECTURE
+title: Global Multi-Domain Commerce Operating System
+subtitle: End-to-end 1440px poster separating localized storefront rules from isolated core ledgers
+locale: en
+theme: editorial-paper
+density: poster
+roof:
+  label: SYSTEM DESIGN GOAL
+  goal: Scale multi-country and omnichannel commerce experiments rapidly while keeping ledger state, funds safety, and SLO boundaries isolated
+  metrics:
+    - 12 Countries · 4 Currencies
+    - 99.99% Checkout SLA
+    - 4-Domain Contract Isolation
+    - $0.00 Ledger Variance
+leftRail:
+  id: ingress-channels
+  title: Traffic & Triggers
+  subtitle: External callers & batch entry
+  sections:
+    - title: SYNC STOREFRONTS
+      items:
+        - Web & Mobile Storefront
+        - Partner Checkout API
+        - Store POS Terminals
+    - title: ASYNC TRIGGERS
+      items:
+        - Subscription Renewal Cron
+        - PSP Webhook Callbacks
+        - Warehouse WMS Feeds
+layers:
+  - id: ingress-edge
+    title: Experience & Ingress Edge
+    subtitle: Channel adaptation, edge routing, and identity hydration before hitting core services
+    badge: EDGE · CDN
+    flowLabel: Normalized checkout intent + tenant locale context
+    modules:
+      - id: storefront-bff
+        title: Storefront BFF
+        badge: SSR
+        tone: info
+        items: [slot composition, localized strings, hydration cache]
+        pills: [Cloudflare, Edge]
+        meta: P99 < 45ms · Edge KV
+      - id: gateway-auth
+        title: API Gateway & Auth
+        badge: ZERO-TRUST
+        items: [JWT verify, tenant scoping, rate limiting]
+        pills: [OAuth2, mTLS]
+        meta: WAF + per-IP token bucket
+      - id: pos-sync-edge
+        title: Retail POS Adapter
+        badge: OFFLINE-OK
+        items: [idempotent queue, receipt sync, barcode lookup]
+        pills: [gRPC, SQLite]
+        meta: Store LAN partition tolerant
+  - id: control-plane
+    title: Policy, Risk & Governance Control Plane
+    subtitle: Declarative configuration rules evaluated without mutating downstream ledgers
+    badge: POLICY PLANE
+    flowLabel: Immutable pricing snapshot + risk verdict token
+    groups:
+      - id: commercial-policy
+        title: Commercial Policy Engine
+        badge: CONFIG
+        modules:
+          - id: pricing-tax
+            title: Pricing & Tax Policy
+            items: [market overrides, VAT rounding, currency locked]
+            pills: [Decimal, ISO-4217]
+            meta: Versioned per market SHA
+          - id: promo-guard
+            title: Promo Eligibility
+            items: [stacking matrix, burn caps, audience tags]
+            pills: [CEL, Dry-Run]
+            meta: Blocks double discount bleed
+      - id: trust-risk
+        title: Fraud & Compliance Shield
+        badge: RISK
+        modules:
+          - id: risk-scoring
+            title: Real-Time Risk Scorer
+            badge: GUARD
+            tone: warn
+            items: [velocity limits, device graph, step-up 3DS]
+            pills: [Rules, ML]
+            meta: Fails closed > 250ms budget
+          - id: geo-compliance
+            title: Regional Compliance
+            items: [tax invoice format, sanctions check, consent log]
+            pills: [GDPR, PCI]
+            meta: Zero PII in analytics bus
+  - id: execution-core
+    title: Four-Domain Core Execution Plane
+    subtitle: Strictly separated Trade, Funds, and Growth services linked via immutable contracts
+    badge: ISOLATED CORE
+    flowLabel: Transactional outbox events + idempotency key
+    groups:
+      - id: trade-domain
+        title: Trade Domain
+        badge: ORDER
+        modules:
+          - id: catalog-inv
+            title: Catalog & Stock
+            items: [SKU availability, soft holds, warehouse split]
+            pills: [CQRS, Redis]
+            meta: TTL 15m seat/cart hold
+          - id: order-engine
+            title: Order State Machine
+            badge: CORE
+            tone: accent
+            items: [state transitions, split shipments, refund DAG]
+            pills: [Postgres, Optimistic]
+            meta: Single-owner row lock
+      - id: funds-domain
+        title: Funds Domain
+        badge: LEDGER
+        modules:
+          - id: psp-orchestrator
+            title: Payment Router
+            tone: ok
+            items: [Stripe/Adyen switch, 3DS capture, retry]
+            pills: [ISO-8583, TLS]
+            meta: Auto-failover @ > 2% err
+          - id: double-entry-ledger
+            title: Double-Entry Ledger
+            badge: $0.00
+            tone: accent
+            items: [FIFO credit lots, settlement lock, clawbacks]
+            pills: [Append-Only, Audit]
+            meta: Sum(Debit) == Sum(Credit)
+      - id: growth-domain
+        title: Growth & Payout
+        badge: ATTRIB
+        modules:
+          - id: entitlement-wallet
+            title: Entitlements & Credits
+            items: [gift grant, promo burn, partial clawback]
+            pills: [FIFO, Idempotent]
+            meta: 4-ledger strict separation
+          - id: commission-settle
+            title: Affiliate Settlement
+            items: [hold window, chargeback claw, tax export]
+            pills: [T+14 Hold, ACH]
+            meta: Blocks unsettle payout
+  - id: fact-fabric
+    title: Authoritative Facts & Async Event Fabric
+    subtitle: Append-only source of truth and guaranteed at-least-once event propagation
+    badge: STORAGE
+    flowLabel: OpenTelemetry traces + reconciliation heartbeats
+    modules:
+      - id: sku-master
+        title: Item Master Catalog
+        items: [canonical SKU IDs, variants, lifecycle states]
+        pills: [Schema-v4]
+        meta: Read-only downstreams
+      - id: stock-journal
+        title: Inventory Move Log
+        items: [append-only deltas, bin moves, cycle count]
+        pills: [Sharded, WAL]
+        meta: Reconciliation every 5m
+      - id: order-events
+        title: Order Event Store
+        tone: info
+        items: [immutable transitions, schema registry, replay]
+        pills: [Proto, Kafka]
+        meta: 7-year cold S3 archive
+      - id: outbox-relay
+        title: Transactional Outbox
+        items: [CDC publisher, dead-letter queue, backoff]
+        pills: [Debezium, DLQ]
+        meta: Zero dual-write drift
+  - id: runtime-sre
+    title: Cloud-Native Runtime & SRE Foundations
+    subtitle: Shared multi-region compute, key management, and automated reconciliation gates
+    badge: INFRA
+    modules:
+      - id: tenant-iso
+        title: Tenant & KMS Boundary
+        items: [per-country encryption keys, VPC peering, IAM]
+        pills: [KMS, SPIFFE]
+        meta: Zero cross-tenant key reuse
+      - id: multi-region
+        title: Multi-Region Compute
+        items: [active-active pods, health probes, blue-green]
+        pills: [K8s, Envoy]
+        meta: RPO < 5s · RTO < 60s
+      - id: slo-recon
+        title: Daily Reconciliation Bot
+        tone: ok
+        items: [PSP vs ledger diff, stale hold sweep, PagerDuty]
+        pills: [OTel, Prometheus]
+        meta: Blocks deploy on > $0 diff
+rightRail:
+  id: platform-governance
+  title: Governance Bounds
+  subtitle: Pre-merge & runtime safety
+  sections:
+    - title: PRE-MERGE CI GATES
+      items:
+        - Contract diff & schema check
+        - Cross-domain write lint
+        - Promo margin floor sim
+    - title: RUNTIME GUARDRAILS
+      items:
+        - Strict market isolation
+        - Circuit breaker on PSP > 2%
+        - Read-only settlement lock
+bottomBar:
+  label: ARCHITECTURAL INVARIANTS & RELIABILITY PILLARS
+  invariant: Local markets may customize presentation and eligibility policies at the control plane, and they must never fork order state machines, cross-write another domain's ledger, or disburse commissions before settlement.
+  pillars:
+    - title: 1. Strict Domain Ownership
+      detail: Only Orders writes order states; only Ledger posts balance mutations.
+    - title: 2. Integer-Cent Double Entry
+      detail: Every credit grant, burn, and partial clawback sums strictly to $0.00.
+    - title: 3. Transactional Outbox Only
+      detail: State commit and event emission share one ACID transaction—zero dual writes.
+    - title: 4. Bounded Blast Radius
+      detail: Pre-merge config lint catches multi-market or high-margin mutations before rollout.
+`;
+
+export const GLOBAL_COMMERCE_OS_ZH_YAML = `id: global-commerce-os
+kicker: 能力屋高密度大图 · 企业级平台架构
+title: 全球多域商业交易操作系统
+subtitle: 1440px 高密度架构全景：把区域体验差异隔离在控制面，守住四域账本与资金边界
+locale: zh-CN
+theme: editorial-paper
+density: poster
+roof:
+  label: 系统设计目标
+  goal: 快速支撑多国家与全渠道商业实验，同时保持四域契约隔离、资金核算零差错与可用性边界可控
+  metrics:
+    - 12 国家 · 4 结算币种
+    - 99.99% 结账可用性
+    - 四域只读契约隔离
+    - $0.00 账本试算差额
+leftRail:
+  id: ingress-channels
+  title: 入口流量与触发源
+  subtitle: 同步终端与异步回调
+  sections:
+    - title: 同步商业触点
+      items:
+        - Web 与移动端商城
+        - 合作方开放结账 API
+        - 线下门店 POS 收银端
+    - title: 异步事件触发
+      items:
+        - 订阅周期自动续费
+        - 支付渠道 Webhook 回调
+        - 仓储 WMS 履约回执
+layers:
+  - id: ingress-edge
+    title: 体验编排与边缘接入层
+    subtitle: 在请求进入核心域之前完成渠道适配、边缘缓存与租户身份水合
+    badge: EDGE · CDN
+    flowLabel: 标准化结账意图 + 区域租户上下文
+    modules:
+      - id: storefront-bff
+        title: 商城边缘聚合 (BFF)
+        badge: SSR
+        tone: info
+        items: [区块槽位编排, 多语言文案, 边缘渲染缓存]
+        pills: [Cloudflare, Edge]
+        meta: P99 < 45ms · Edge KV
+      - id: gateway-auth
+        title: 统一网关与零信任鉴权
+        badge: ZERO-TRUST
+        items: [JWT 校验, 租户隔离标签, 令牌桶限流]
+        pills: [OAuth2, mTLS]
+        meta: WAF + 单 IP 突发限流
+      - id: pos-sync-edge
+        title: 门店 POS 离线适配器
+        badge: 断网可用
+        items: [本地幂等队列, 小票同步, 条码检索]
+        pills: [gRPC, SQLite]
+        meta: 容忍门店局域网抖动
+  - id: control-plane
+    title: 策略、定价与风控控制面
+    subtitle: 声明式规则在此求值与拦截，绝不直接写入下游资金或订单账本
+    badge: 控制面
+    flowLabel: 不可变定价快照 + 实时风控判决凭证
+    groups:
+      - id: commercial-policy
+        title: 商业策略引擎
+        badge: 配置域
+        modules:
+          - id: pricing-tax
+            title: 定价与区域税费策略
+            items: [区域价格覆写, VAT 税率舍入, 锁汇币种]
+            pills: [Decimal, ISO-4217]
+            meta: 按市场绑定策略版本号
+          - id: promo-guard
+            title: 促销准入与叠加门禁
+            items: [叠券矩阵校验, 补贴封顶线, 人群标签]
+            pills: [CEL, Dry-Run]
+            meta: 阻断双重补贴毛利出血
+      - id: trust-risk
+        title: 风控与合规防线
+        badge: 风控
+        modules:
+          - id: risk-scoring
+            title: 实时反欺诈评分器
+            badge: 守门员
+            tone: warn
+            items: [频次阈值, 设备指纹图谱, 3DS 强校验]
+            pills: [Rules, ML]
+            meta: 超 250ms 预算降级保护
+          - id: geo-compliance
+            title: 区域合规与隐私脱敏
+            items: [电子发票格式, 制裁名单核查, 授权存证]
+            pills: [GDPR, PCI]
+            meta: PII 严禁进入分析总线
+  - id: execution-core
+    title: 四域核心交易执行层
+    subtitle: 交易、资金与营销分佣严格分域，所有跨域协作通过不可变契约传递
+    badge: 严格分域
+    flowLabel: 事务发件箱事件 + 全局幂等键
+    groups:
+      - id: trade-domain
+        title: 交易领域 (Trade)
+        badge: 订单域
+        modules:
+          - id: catalog-inv
+            title: 商品目录与库存预占
+            items: [SKU 可售性, 15 分钟锁库, 仓网拆单]
+            pills: [CQRS, Redis]
+            meta: TTL 自动释放超时锁单
+          - id: order-engine
+            title: 订单权威状态机
+            badge: CORE
+            tone: accent
+            items: [单向状态流转, 多包裹履约, 逆向退款 DAG]
+            pills: [Postgres, 乐观锁]
+            meta: 订单主实体唯一写入权
+      - id: funds-domain
+        title: 资金领域 (Funds)
+        badge: 账本域
+        modules:
+          - id: psp-orchestrator
+            title: 多渠道支付路由
+            tone: ok
+            items: [Stripe/Adyen 切换, 预授权请款, 重试]
+            pills: [ISO-8583, TLS]
+            meta: 通道报错 > 2% 自动切流
+          - id: double-entry-ledger
+            title: 复式财务总账内核
+            badge: $0.00
+            tone: accent
+            items: [借贷平衡分录, 结算锁定, 退款比例追回]
+            pills: [只追加, 审计]
+            meta: 借方总额 == 贷方总额
+      - id: growth-domain
+        title: 营销与分佣领域
+        badge: 权益域
+        modules:
+          - id: entitlement-wallet
+            title: 赠金与券核销账本
+            items: [赠金发放, FIFO 核销, 部分退款回收]
+            pills: [FIFO, 幂等]
+            meta: 四账本隔离预算与负债
+          - id: commission-settle
+            title: 分佣计提与出款闸门
+            items: [T+14 观察窗, 拒付扣回, 税务报表归档]
+            pills: [T+14, ACH]
+            meta: 拦截未结清先行打款
+  - id: fact-fabric
+    title: 领域权威事实与异步事件总线
+    subtitle: 只追加账本存储与基于事务发件箱的至少一次可靠投递
+    badge: 事实层
+    flowLabel: 全链路观测 Trace + 日终对账心跳
+    modules:
+      - id: sku-master
+        title: 商品主数据中心
+        items: [标准 SKU 编码, 规格版本, 生命周期状态]
+        pills: [Schema-v4]
+        meta: 下游系统严格只读
+      - id: stock-journal
+        title: 库存流水日记账
+        items: [追加式出入库, 货位调拨, 循环盘点差额]
+        pills: [分片, WAL]
+        meta: 每 5 分钟自动抽样核对
+      - id: order-events
+        title: 不可变订单事件库
+        tone: info
+        items: [全量流转快照, Schema 演进校验, 历史回放]
+        pills: [Proto, Kafka]
+        meta: S3 冷存归档保留 7 年
+      - id: outbox-relay
+        title: 事务发件箱中继器
+        items: [CDC 日志捕获, 死信队列, 指数退避重试]
+        pills: [Debezium, DLQ]
+        meta: 彻底消除双写不一致
+  - id: runtime-sre
+    title: 云原生运行时与 SRE 底座
+    subtitle: 多区域计算调度、密钥隔离以及阻断异常变更的日终对账机器人
+    badge: 基础设施
+    modules:
+      - id: tenant-iso
+        title: 租户隔离与密钥托管
+        items: [按国家拆分 KMS 密钥, VPC 隔离, 零信任 ACL]
+        pills: [KMS, SPIFFE]
+        meta: 严禁跨国混用主密钥
+      - id: multi-region
+        title: 多活容器运行时
+        items: [跨区双活节点, 探针熔断, 蓝绿无损发布]
+        pills: [K8s, Envoy]
+        meta: RPO < 5s · RTO < 60s
+      - id: slo-recon
+        title: 日终自动对账守夜人
+        tone: ok
+        items: [支付通道对账, 僵死锁库清理, 值班告警]
+        pills: [OTel, Prom]
+        meta: 账差 > $0 自动锁定发布
+rightRail:
+  id: platform-governance
+  title: 治理与硬约束
+  subtitle: 合并前与运行时双重守门
+  sections:
+    - title: PR 合并前静态门禁
+      items:
+        - 契约与 Schema 兼容检验
+        - 跨领域直写规则静态拦截
+        - 促销毛利下限沙盒试算
+    - title: 生产运行时不变量
+      items:
+        - 市场配置上下文硬隔离
+        - 通道异常 > 2% 自动熔断
+        - 已结清账期永久只读锁定
+bottomBar:
+  label: 架构边界与可靠性四大支柱
+  invariant: 各国市场可以在控制面定制展示逻辑与促销策略，但绝不允许分叉订单状态机、越权直写他域账本或在订单结清前提前出款分佣。
+  pillars:
+    - title: 1. 领域唯一写入权
+      detail: 订单状态只由交易域写入；资金余额变动只能由总账凭证驱动。
+    - title: 2. 整数分复式平衡
+      detail: 每笔赠金发放、核销与部分退款追回均满足借贷 $0.00 差额。
+    - title: 3. 事务发件箱投递
+      detail: 领域状态落库与事件写入共享本地 ACID 事务，杜绝双写漂移。
+    - title: 4. 爆炸半径静态封顶
+      detail: 配置变更在 CI 阶段提前拦截跨市场污染与负毛利叠券组合。
+`;
+
+export const PRODUCTION_AI_AGENT_PLATFORM_YAML = `id: production-ai-agent-platform
+kicker: CAPABILITY HOUSE · PRODUCTION AGENTIC SYSTEMS
+title: Production AI Coding & Research Agent Platform
+subtitle: High-density 1440px architecture isolating context planning, sandboxed tools, and multi-provider model routing
+locale: en
+theme: blueprint-slate
+density: poster
+roof:
+  label: SYSTEM DESIGN GOAL
+  goal: Deliver fast autonomous multi-step execution while keeping prompt cache hot, tool side effects sandboxed, and spend bounded
+  metrics:
+    - TTFT < 350ms P95
+    - Zero-Trust Tool Sandbox
+    - Prompt-Cache Sticky Routing
+    - 100% Trace Replay
+leftRail:
+  id: agent-surfaces
+  title: Ingress & Triggers
+  subtitle: Interactive & headless runs
+  sections:
+    - title: INTERACTIVE CLIENTS
+      items:
+        - IDE Extension & CLI
+        - Web Workspace SSE
+        - Multimodal Voice Input
+    - title: AUTOMATED WORKERS
+      items:
+        - GitHub PR Review Bot
+        - Scheduled Cron Triggers
+        - Eval Harness Runner
+layers:
+  - id: session-ingress
+    title: Session Gateway & Streaming Ingress
+    subtitle: Manages long-lived SSE streams, cancellation tokens, and workspace isolation
+    badge: STREAM · SSE
+    flowLabel: Scoped turn context + workspace handle
+    modules:
+      - id: sse-hub
+        title: SSE & Turn Streamer
+        badge: LIVE
+        tone: info
+        items: [token delta framing, reconnect cursor, abort signal]
+        pills: [SSE, Abort]
+        meta: 0 buffered flush latency
+      - id: auth-quota
+        title: Identity & Plan Gate
+        items: [Org seat claims, PAYG credit check, rate bursts]
+        pills: [OAuth, Credits]
+        meta: Hard pre-flight budget check
+      - id: ws-mount
+        title: Workspace Mount Locker
+        items: [repo path ACL, git branch isolate, scratch temp]
+        pills: [Linux NS]
+        meta: Blocks cross-session reads
+  - id: agent-runtime
+    title: Planning, Memory & Context Engineering
+    subtitle: Controls context window budgets, compaction boundaries, and cited evidence retrieval
+    badge: RUNTIME
+    flowLabel: Approved tool intent + compacted context
+    groups:
+      - id: state-planning
+        title: State & Turn Planning
+        badge: LOOP
+        modules:
+          - id: turn-planner
+            title: Plan/Execute State Machine
+            badge: CORE
+            tone: accent
+            items: [plan mode handoff, retry bound 2x, step checklist]
+            pills: [DAG, JSON]
+            meta: Max 2 retries before re-plan
+          - id: compactor
+            title: Deterministic Compactor
+            items: [pinned request summary, tool trim, artifact links]
+            pills: [Lossless-Ref]
+            meta: Preserves prefix cache hits
+      - id: grounding-rag
+        title: Grounding & Retrieval
+        badge: INDEX
+        modules:
+          - id: hybrid-rag
+            title: Hybrid Lexical + Vector
+            tone: info
+            items: [BM25 + embeddings, abstention threshold, top-K]
+            pills: [Vectorize]
+            meta: Aborts off-topic hallucinations
+          - id: citation-check
+            title: Evidence Verifier
+            items: [span binding, file line links, truth guard]
+            pills: [Verified-Ref]
+            meta: Zero fabricated file paths
+  - id: tool-sandbox
+    title: Tool Execution & Policy Sandbox
+    subtitle: Isolates shell, file, browser, and external plugins behind allowlists and human gates
+    badge: ZERO-TRUST
+    flowLabel: Model inference request + cache affinity key
+    groups:
+      - id: sandbox-exec
+        title: Sandboxed Runtimes
+        badge: ISOLATED
+        modules:
+          - id: fs-shell
+            title: Workspace FS & Shell
+            items: [patch edits, process timeouts, daemon kill]
+            pills: [Linux VM]
+            meta: No unapproved root escalation
+          - id: browser-sandbox
+            title: Ephemeral Browser Agent
+            tone: warn
+            items: [isolated origin, DOM bbox facts, auth block]
+            pills: [Playwright]
+            meta: Halts cleanly at login/CAPTCHA
+      - id: approval-gates
+        title: Policy & Plugin Proxies
+        badge: GUARD
+        modules:
+          - id: secret-proxy
+            title: Token-Swap Proxy
+            tone: ok
+            items: [placeholder env vars, per-host swap, zero logs]
+            pills: [GitHub, GDrive]
+            meta: Raw keys never enter prompt
+          - id: human-gate
+            title: Human Confirmation Gate
+            tone: warn
+            items: [publish switches, destructive rm, prod push]
+            pills: [Explicit-Ack]
+            meta: Blocks irreversible actions
+  - id: model-gateway
+    title: Model Gateway & Quota Router
+    subtitle: Pure policy routing preserving prompt-cache locality while capping spend
+    badge: ROUTING
+    flowLabel: Usage receipt + distributed telemetry spans
+    modules:
+      - id: task-router
+        title: Task Profile Matcher
+        badge: POLICY
+        tone: accent
+        items: [cheap explore vs hard fix, depth hint, first-match]
+        pills: [Flash, Pro]
+        meta: 100% deterministic ruleset
+      - id: cache-sticky
+        title: Prompt-Cache Affinity
+        items: [session pinning, peak window dodge, warm prefix]
+        pills: [Prefix-Hash]
+        meta: +68% cached token ratio
+      - id: forward-fallback
+        title: Forward-Only Fallback
+        items: [429 cooldown skip, error escalation, zero loop]
+        pills: [Circuit-Break]
+        meta: Escalates upward only
+      - id: daily-cap
+        title: Spend & Token Ceiling
+        items: [per-turn limit, daily org quota, audit receipt]
+        pills: [USD-Cap]
+        meta: Hard stop on runaway loops
+  - id: eval-serving
+    title: Evaluation, Telemetry & Inference Serving
+    subtitle: Continuous regression gates and high-throughput GPU runtime backends
+    badge: SERVING
+    modules:
+      - id: golden-eval
+        title: Offline Golden Eval
+        items: [trajectory assertions, regression diff, latency]
+        pills: [CI-Gate]
+        meta: Blocks degraded prompts
+      - id: trace-store
+        title: Transcript & Trace Log
+        items: [compact jsonl, tool timing, replay bundle]
+        pills: [OTel, JSONL]
+        meta: Full step reproducibility
+      - id: gpu-pool
+        title: Quantized Serving Pool
+        items: [prefix-aware batching, speculative decode, autoscaling]
+        pills: [FP8, vLLM]
+        meta: SLA <= 35ms/token output
+      - id: kms-vault
+        title: Scoped Secret Vault
+        tone: ok
+        items: [HMAC webhook verify, tenant KMS, audit rotate]
+        pills: [HSM, TLS]
+        meta: Zero cross-tenant state
+rightRail:
+  id: safety-gates
+  title: Safety & Eval Bounds
+  subtitle: Enforced every turn
+  sections:
+    - title: PRE-RELEASE BENCHMARKS
+      items:
+        - Trajectory accuracy >= 96%
+        - Abstention false hit <= 1%
+        - Prefix cache retention >= 80%
+    - title: RUNTIME INVARIANTS
+      items:
+        - Credentials swapped at host edge
+        - Host facts verify UI claims
+        - Destructive ops need user ack
+bottomBar:
+  label: ARCHITECTURAL INVARIANTS & RELIABILITY PILLARS
+  invariant: "Planning, tool execution, and model routing stay cleanly decoupled: raw credentials never enter model prompts, cache-sticky routing avoids mid-session thrashing, and irreversible external side effects pause for explicit human approval."
+  pillars:
+    - title: 1. Zero Credential Exposure
+      detail: Agents see stand-in env tokens swapped strictly at outbound allowlisted proxies.
+    - title: 2. Cache-First Continuity
+      detail: Compaction and model pinning preserve prompt prefixes instead of invalidating cache.
+    - title: 3. Grounded Tool Evidence
+      detail: Final reports cite only directly observed file paths, exit codes, and host facts.
+    - title: 4. Explicit Human Checkpoints
+      detail: Publishing, pushing, and subscriber emails stop at auditable human gates.
+`;
+
+export const PRODUCTION_AI_AGENT_PLATFORM_ZH_YAML = `id: production-ai-agent-platform
+kicker: 能力屋高密度大图 · 生产级智能体底座
+title: 生产级 AI 编程与研究智能体平台
+subtitle: 1440px 高密度架构全景：隔离规划编排、零信任沙盒工具与多源缓存粘性路由
+locale: zh-CN
+theme: blueprint-slate
+density: poster
+roof:
+  label: 系统设计目标
+  goal: 实现快速的多步自主任务执行，同时保持前缀缓存命中率、工具副作用沙盒隔离与 Token 成本可控
+  metrics:
+    - 首字延迟 < 350ms P95
+    - 零信任工具沙盒
+    - Prefix Cache 粘性路由
+    - 100% 轨迹可回放
+leftRail:
+  id: agent-surfaces
+  title: 接入触点与触发源
+  subtitle: 交互终端与后台批处理
+  sections:
+    - title: 实时交互端
+      items:
+        - IDE 扩展与终端 CLI
+        - Web 工作台 SSE 流
+        - 多模态语音与截图输入
+    - title: 自动化调度器
+      items:
+        - GitHub PR 自动审阅器
+        - 定时 Cron 触发任务
+        - 离线评测集回归 runner
+layers:
+  - id: session-ingress
+    title: 会话网关与流式接入层
+    subtitle: 管理长连接 SSE 帧流、取消信号以及单会话独立工作区挂载锁
+    badge: 流式 · SSE
+    flowLabel: 带权限作用域的回合上下文与工作区句柄
+    modules:
+      - id: sse-hub
+        title: SSE 流式帧分发枢纽
+        badge: LIVE
+        tone: info
+        items: [增量 token 推送, 断线游标续传, 取消信号]
+        pills: [SSE, Abort]
+        meta: 零缓冲实时刷新延迟
+      - id: auth-quota
+        title: 身份鉴权与额度预检
+        items: [团队席位声明, 按量余额校验, 并发流控]
+        pills: [OAuth, 额度]
+        meta: 发往模型前强制预检预算
+      - id: ws-mount
+        title: 工作区隔离挂载锁
+        items: [仓库目录 ACL, 独立分支挂载, 临时沙盒盘]
+        pills: [Linux NS]
+        meta: 物理阻断跨会话读盘越权
+  - id: agent-runtime
+    title: 规划编排与上下文工程层
+    subtitle: 管理规划/执行模式切换、确定性上下文压缩与防幻觉证据召回
+    badge: 运行时
+    flowLabel: 已校验工具调用意图 + 压缩后前缀上下文
+    groups:
+      - id: state-planning
+        title: 状态与回合规划
+        badge: LOOP
+        modules:
+          - id: turn-planner
+            title: 规划/执行双态状态机
+            badge: CORE
+            tone: accent
+            items: [规划移交闸门, 同错 2 次回退, 检查清单]
+            pills: [DAG, JSON]
+            meta: 连续失败 2 次自动重规划
+          - id: compactor
+            title: 确定性上下文压缩器
+            items: [锚定用户原始诉求, 历史摘要, 产物路径]
+            pills: [无损引用]
+            meta: 保护前缀 Cache 不失效
+      - id: grounding-rag
+        title: 证据检索与校验
+        badge: 索引
+        modules:
+          - id: hybrid-rag
+            title: 词法+向量混合召回
+            tone: info
+            items: [BM25 双字词召回, 向量精排, 拒答门槛]
+            pills: [Vectorize]
+            meta: 命中不足主动拒答防编造
+          - id: citation-check
+            title: 事实锚点检验器
+            items: [文件行号校验, 符号存在性检查, 真值门禁]
+            pills: [实测引用]
+            meta: 禁止输出未读取过的文件路径
+  - id: tool-sandbox
+    title: 工具执行与策略沙盒层
+    subtitle: 把文件修改、终端命令、浏览器交互与外部凭据全部隔离在代理与白名单后面
+    badge: 零信任
+    flowLabel: 模型推理路由请求 + Cache 亲和键
+    groups:
+      - id: sandbox-exec
+        title: 隔离执行环境
+        badge: 沙盒
+        modules:
+          - id: fs-shell
+            title: 受限文件与终端沙盒
+            items: [补丁差分修改, 进程超时控制, 守护进程管理]
+            pills: [Linux VM]
+            meta: 无未授权 root 提权路径
+          - id: browser-sandbox
+            title: 无头浏览器执行沙盒
+            tone: warn
+            items: [独立域隔离, Host 事实断言, 验证码暂停]
+            pills: [Playwright]
+            meta: 遇登录墙或风控立即上报停机
+      - id: approval-gates
+        title: 凭据代理与人类闸门
+        badge: 守门
+        modules:
+          - id: secret-proxy
+            title: 出口令牌替换网关
+            tone: ok
+            items: [环境变量占位符, 按白名单域名换签, 禁打日志]
+            pills: [GitHub, Drive]
+            meta: 真实密钥永不进入提示词
+          - id: human-gate
+            title: 不可逆动作人类确认门
+            tone: warn
+            items: [草稿公开发布, 高危删除, 生产分支直推]
+            pills: [显式确认]
+            meta: 高风险状态流转必须人类拍板
+  - id: model-gateway
+    title: 模型网关与配额路由层
+    subtitle: 纯策略路由层，在不破坏长对话 Prompt Cache 粘性的前提下压低峰值成本
+    badge: 路由层
+    flowLabel: 用量收据 + 全链路遥测 Span
+    modules:
+      - id: task-router
+        title: 任务画像路由匹配器
+        badge: 策略
+        tone: accent
+        items: [轻量探索与重推理分级, 深度提示, 首匹配]
+        pills: [Flash, Pro]
+        meta: 100% 确定性规则路由表
+      - id: cache-sticky
+        title: Prefix Cache 粘性调度
+        items: [会话粘性绑定, 高价峰谷避险, 热前缀保留]
+        pills: [前缀哈希]
+        meta: 缓存 Token 命中率提升 68%
+      - id: forward-fallback
+        title: 单向升级与故障横移
+        items: [429 冷却跳过, 报错仅向上升级, 防震荡]
+        pills: [熔断保护]
+        meta: 严禁降级死循环震荡
+      - id: daily-cap
+        title: 单轮与日预算硬封顶
+        items: [单回合 Token 上限, 每日消费护栏, 路由收据]
+        pills: [预算熔断]
+        meta: 死循环跑飞即时硬切断
+  - id: eval-serving
+    title: 评测回归、观测与推理服务层
+    subtitle: 离线黄金测试门禁与前缀感知的高吞吐 GPU 推理池
+    badge: 推理底座
+    modules:
+      - id: golden-eval
+        title: 离线黄金轨迹评测
+        items: [步骤断言校验, 退化对比, 首字延迟回归]
+        pills: [CI 门禁]
+        meta: 质量回退直接阻断发版
+      - id: trace-store
+        title: 全量轨迹日志存储
+        items: [精简 JSONL, 工具耗时分布, 完整会话回放]
+        pills: [OTel, JSONL]
+        meta: 每一轮支持精确单步复现
+      - id: gpu-pool
+        title: 量化与前缀调度池
+        items: [KV Cache 亲和批处理, 投机解码, 弹性扩缩]
+        pills: [FP8, vLLM]
+        meta: 生成速度稳定 <= 35ms/token
+      - id: kms-vault
+        title: 分租户 KMS 密钥库
+        tone: ok
+        items: [Webhook 验签, 租户独立密钥, 自动轮转]
+        pills: [HSM, TLS]
+        meta: 零跨租户敏感状态残留
+rightRail:
+  id: safety-gates
+  title: 安全与评测硬边界
+  subtitle: 每轮对话强制执行
+  sections:
+    - title: 发版前离线回归红线
+      items:
+        - 工具轨迹准确率 >= 96%
+        - 知识库拒答误报率 <= 1%
+        - 前缀缓存保留率 >= 80%
+    - title: 生产运行时硬约束
+      items:
+        - 密钥仅在代理出口边界替换
+        - 浏览器断言须核对 Host 事实
+        - 破坏性写操作需用户授权确认
+bottomBar:
+  label: 架构边界与可靠性四大支柱
+  invariant: 规划决策、沙盒执行与模型路由三层严格解耦：真实密钥永不进入提示词上下文，粘性路由防止会话中途掉缓存，一切外部不可逆操作必须经过显式人类确认。
+  pillars:
+    - title: 1. 零密钥明文暴露
+      detail: 智能体进程仅见占位令牌，在代理出口域名白名单内完成实名替换。
+    - title: 2. 缓存优先连续性
+      detail: 上下文压缩与模型粘性调度共同护住 Prefix Cache，而非频繁重建上下文。
+    - title: 3. 实测证据闭环
+      detail: 所有汇报结论严格基于读取过的文件、执行退出码与 Host 观测事实。
+    - title: 4. 人类审计检查点
+      detail: 博文公开发布、代码合入与订阅通知都在明确人类确认点处暂停把关。
+`;
+
 const MULTI_DOMAIN_COMMERCE_YAML = `id: multi-domain-commerce
 kicker: CAPABILITY HOUSE · PLATFORM ARCHITECTURE
 title: Multi-Domain Commerce Platform
@@ -835,6 +1701,22 @@ export const BROKEN_AI_SVG_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 export const BUILTIN_EXAMPLES: readonly BuiltinExample[] = [
+  {
+    id: 'global-commerce-os',
+    label: 'Global Commerce OS (1440px Poster)',
+    zhLabel: '全球商业操作系统 (1440px 大图)',
+    summary: '5 layers · 5 groups · 20 modules · bilingual parity · editorial-paper',
+    yaml: GLOBAL_COMMERCE_OS_YAML,
+    zhYaml: GLOBAL_COMMERCE_OS_ZH_YAML,
+  },
+  {
+    id: 'production-ai-agent-platform',
+    label: 'AI Agent Platform (1440px Poster)',
+    zhLabel: 'AI 智能体平台 (1440px 大图)',
+    summary: '5 layers · 4 groups · 19 modules · bilingual parity · blueprint-slate',
+    yaml: PRODUCTION_AI_AGENT_PLATFORM_YAML,
+    zhYaml: PRODUCTION_AI_AGENT_PLATFORM_ZH_YAML,
+  },
   {
     id: 'multi-domain-commerce',
     label: 'Multi-Domain Commerce',

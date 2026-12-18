@@ -4,7 +4,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BUILTIN_EXAMPLES, compileHouseToSvg, parseHouseSpec } from '../src/index.ts';
+import { BUILTIN_EXAMPLES, compileHouseToSvg, getLayerModules, parseHouseSpec } from '../src/index.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -27,7 +27,7 @@ for (const ex of BUILTIN_EXAMPLES) {
     }
     const itemsByModule = {};
     for (const layer of parsed.spec.layers) {
-      for (const mod of layer.modules) {
+      for (const mod of getLayerModules(layer)) {
         itemsByModule[mod.id] = mod.items;
       }
     }
@@ -45,6 +45,8 @@ for (const ex of BUILTIN_EXAMPLES) {
 }
 
 const sampleSvgForImg = cases[0].svg;
+const standardDesktopCase = cases.find((c) => c.id === 'multi-domain-commerce' && c.mode === 'desktop');
+const sampleStandardSvgForImg = standardDesktopCase ? standardDesktopCase.svg : cases[0].svg;
 
 // Serve docs/ via ephemeral localhost server for live browser DOM checks
 const server = http.createServer((req, res) => {
@@ -75,7 +77,7 @@ const baseUrl = `http://127.0.0.1:${address.port}/`;
 
 const workDir = mkdtempSync(path.join(tmpdir(), 'house-diagram-bbox-'));
 const payloadPath = path.join(workDir, 'cases.json');
-writeFileSync(payloadPath, JSON.stringify({ cases, sampleSvgForImg, baseUrl }), 'utf8');
+writeFileSync(payloadPath, JSON.stringify({ cases, sampleSvgForImg, sampleStandardSvgForImg, baseUrl }), 'utf8');
 
 const pyScript = `
 import json, os, sys
@@ -86,6 +88,7 @@ with open(sys.argv[1], 'r', encoding='utf-8') as f:
 
 cases = payload['cases']
 sample_svg = payload['sampleSvgForImg']
+sample_std_svg = payload['sampleStandardSvgForImg']
 base_url = payload['baseUrl']
 
 EVAL_JS = """(c) => {
@@ -141,7 +144,7 @@ EVAL_JS = """(c) => {
     }
   }
 
-  // 2. Check every text against its enclosing container rect
+  // 2. Check every text against its enclosing container rect (supporting all v1 + v2 roles)
   const findContainerRect = (tb) => {
     const el = tb.el;
     const g = el.closest('[data-house-role]');
@@ -153,8 +156,22 @@ EVAL_JS = """(c) => {
       const box = rects.find(item => item.b.height > 10)?.b ?? null;
       return box ? { box, isBadge: false } : null;
     }
-    if (role === 'bottom-bar') {
+    if (role === 'roof-metric' || role === 'layer-badge' || role === 'module-pill' || role === 'flow-connector') {
+      return rects[0] ? { box: rects[0].b, isBadge: true } : null;
+    }
+    if (role === 'module-meta' || role === 'invariant-pillar' || role === 'bottom-bar') {
       return rects[0] ? { box: rects[0].b, isBadge: false } : null;
+    }
+    if (role === 'rail-section') {
+      const chips = rects;
+      for (const chip of chips) {
+        if (tb.x >= chip.b.x - 2 && tb.x + tb.width <= chip.b.x + chip.b.width + 8 && tb.y + tb.height / 2 >= chip.b.y - 2 && tb.y + tb.height / 2 <= chip.b.y + chip.b.height + 2) {
+          return { box: chip.b, isBadge: false };
+        }
+      }
+      const railG = g.closest('[data-house-role="left-rail"], [data-house-role="right-rail"]');
+      const railRect = railG ? railG.querySelector(':scope > rect') : null;
+      return railRect ? { box: rectBox(railRect), isBadge: false } : null;
     }
     if (role === 'left-rail' || role === 'right-rail') {
       const chips = rects.slice(1);
@@ -164,6 +181,18 @@ EVAL_JS = """(c) => {
         }
       }
       return rects[0] ? { box: rects[0].b, isBadge: false } : null;
+    }
+    if (role === 'group') {
+      const grpRect = rects[0]?.b;
+      if (rects.length > 1) {
+        const badgeRect = rects[1].b;
+        const cx = tb.x + tb.width / 2;
+        const cy = tb.y + tb.height / 2;
+        if (cx >= badgeRect.x - 4 && cx <= badgeRect.x + badgeRect.width + 4 && cy >= badgeRect.y - 4 && cy <= badgeRect.y + badgeRect.height + 4) {
+          return { box: badgeRect, isBadge: true };
+        }
+      }
+      return grpRect ? { box: grpRect, isBadge: false } : null;
     }
     if (role === 'module') {
       const cardRect = rects[0]?.b;
@@ -249,7 +278,7 @@ EVAL_JS = """(c) => {
     }
   }
 
-  // 4. Divider line collision check
+  // 4. Divider/flow line collision check
   const lineEls = Array.from(svg.querySelectorAll('line'));
   for (const line of lineEls) {
     const x1 = Number(line.getAttribute('x1'));
@@ -273,8 +302,12 @@ EVAL_JS = """(c) => {
   if (bottomBar) {
     const barRect = rectBox(bottomBar.querySelector(':scope > rect'));
     const barTexts = Array.from(bottomBar.querySelectorAll('text')).map(t => t.getBBox());
-    const maxTextBottom = Math.max(...barTexts.map(b => b.y + b.height));
-    bottomPadding = (barRect.y + barRect.height) - maxTextBottom;
+    const pillarRects = Array.from(bottomBar.querySelectorAll('[data-house-role="invariant-pillar"] > rect')).map(r => rectBox(r));
+    const maxContentBottom = Math.max(
+      ...barTexts.map(b => b.y + b.height),
+      ...pillarRects.map(b => b.y + b.height),
+    );
+    bottomPadding = (barRect.y + barRect.height) - maxContentBottom;
     if (bottomPadding < 13.5) {
       issues.push({ type: 'BOTTOM_BAR_TIGHT', bottomPadding });
     }
@@ -294,30 +327,39 @@ EVAL_JS = """(c) => {
     }
   }
 
-  // 7. Desktop sibling card alignment, uniform layer item style, and item phrase integrity
+  // 7. Desktop sibling card alignment per (group, row), uniform layer item style, and item phrase integrity
   const layers = Array.from(svg.querySelectorAll('[data-house-role="layer"]'));
   for (const layer of layers) {
     const layerId = layer.getAttribute('data-layer-id');
     const mods = Array.from(layer.querySelectorAll('[data-house-role="module"]'));
     if (c.mode === 'desktop' && mods.length > 1) {
-      const divYs = mods.map(m => Number(m.querySelector('line').getAttribute('y1')));
-      if (Math.max(...divYs) - Math.min(...divYs) > 0.5) {
-        issues.push({ type: 'DIVIDER_MISALIGNED', layer: layerId, divYs });
-      }
-      // Sibling titles with the same line count must share identical baseline Y
-      const titleGroups = new Map();
+      const byRowGroup = new Map();
       for (const m of mods) {
-        const texts = Array.from(m.querySelectorAll('text'));
-        const rects = Array.from(m.querySelectorAll('rect'));
-        const titleEl = rects.length > 1 ? texts[1] : texts[0];
-        const lineCnt = Math.max(1, titleEl.querySelectorAll('tspan').length);
-        const key = String(lineCnt);
-        if (!titleGroups.has(key)) titleGroups.set(key, []);
-        titleGroups.get(key).push(Number(titleEl.getAttribute('y')));
+        const gEl = m.closest('[data-house-role="group"]');
+        const gKey = gEl ? gEl.getAttribute('data-group-id') : '__flat__';
+        const rKey = m.getAttribute('data-module-row') || '0';
+        const key = gKey + '::' + rKey;
+        if (!byRowGroup.has(key)) byRowGroup.set(key, []);
+        byRowGroup.get(key).push(m);
       }
-      for (const [lineCnt, ys] of titleGroups.entries()) {
-        if (ys.length > 1 && Math.max(...ys) - Math.min(...ys) > 0.5) {
-          issues.push({ type: 'TITLE_MISALIGNED', layer: layerId, lineCnt, titleYs: ys });
+      for (const [rgKey, rowMods] of byRowGroup.entries()) {
+        if (rowMods.length <= 1) continue;
+        const divYs = rowMods.map(m => Number(m.querySelector('line').getAttribute('y1')));
+        if (Math.max(...divYs) - Math.min(...divYs) > 0.5) {
+          issues.push({ type: 'DIVIDER_MISALIGNED', layer: layerId, groupRow: rgKey, divYs });
+        }
+        const titleGroups = new Map();
+        for (const m of rowMods) {
+          const titleEl = m.querySelector('[data-module-part="title"]');
+          const lineCnt = Math.max(1, titleEl.querySelectorAll('tspan').length);
+          const key = String(lineCnt);
+          if (!titleGroups.has(key)) titleGroups.set(key, []);
+          titleGroups.get(key).push(Number(titleEl.getAttribute('y')));
+        }
+        for (const [lineCnt, ys] of titleGroups.entries()) {
+          if (ys.length > 1 && Math.max(...ys) - Math.min(...ys) > 0.5) {
+            issues.push({ type: 'TITLE_MISALIGNED', layer: layerId, groupRow: rgKey, lineCnt, titleYs: ys });
+          }
         }
       }
     }
@@ -326,9 +368,7 @@ EVAL_JS = """(c) => {
     for (const mod of mods) {
       const modId = mod.getAttribute('data-module-id');
       const items = c.itemsByModule[modId] || [];
-      const texts = Array.from(mod.querySelectorAll('text'));
-      const rects = Array.from(mod.querySelectorAll('rect'));
-      const itemsEl = texts[rects.length > 1 ? 2 : 1];
+      const itemsEl = mod.querySelector('[data-module-part="items"]');
       if (itemsEl && items.length > 0) {
         const tspans = Array.from(itemsEl.querySelectorAll('tspan')).map(t => t.textContent);
         const lineTexts = tspans.length > 0 ? tspans : [itemsEl.textContent];
@@ -383,7 +423,7 @@ def verify_playground(p, engine_name):
     page.goto(base_url, wait_until='networkidle')
     page.wait_for_selector('#svg-stage svg')
 
-    # 1. Desktop Fit Width check
+    # 1. Desktop Fit Width check (default flagship 1440px poster)
     desktop_metrics = page.evaluate("""() => {
       const stage = document.getElementById('svg-stage');
       const svg = stage.querySelector('svg');
@@ -403,17 +443,26 @@ def verify_playground(p, engine_name):
     }""")
     assert desktop_metrics['fitWidthActive'], f"{engine_name}: Fit Width not active by default"
     assert not desktop_metrics['hasXmlProlog'], f"{engine_name}: <?xml prolog leaked into inline HTML"
+    assert desktop_metrics['vbW'] == 1440, f"{engine_name}: Expected 1440px poster viewBox: {desktop_metrics}"
     assert desktop_metrics['width'] >= 720, f"{engine_name}: Desktop Fit Width SVG width too small: {desktop_metrics}"
     assert abs(desktop_metrics['scaleX'] - desktop_metrics['scaleY']) <= 0.02, f"{engine_name}: Desktop aspect distortion: {desktop_metrics}"
 
-    # 2. <img src="data:image/svg+xml,..."> load check
+    # 2. <img src="data:image/svg+xml,..."> load check for both 1440px poster & 1080px standard SVGs
     img_metrics = page.evaluate("""(svgText) => new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve({ ok: true, complete: img.complete, w: img.naturalWidth, h: img.naturalHeight });
       img.onerror = () => resolve({ ok: false });
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
     })""", sample_svg)
-    assert img_metrics['ok'] and img_metrics['w'] == 1080 and img_metrics['h'] > 700, f"{engine_name}: <img> SVG data URI failed: {img_metrics}"
+    assert img_metrics['ok'] and img_metrics['w'] == 1440 and img_metrics['h'] > 1000, f"{engine_name}: 1440px <img> SVG failed: {img_metrics}"
+
+    std_img_metrics = page.evaluate("""(svgText) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve({ ok: true, complete: img.complete, w: img.naturalWidth, h: img.naturalHeight });
+      img.onerror = () => resolve({ ok: false });
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+    })""", sample_std_svg)
+    assert std_img_metrics['ok'] and std_img_metrics['w'] == 1080 and std_img_metrics['h'] > 700, f"{engine_name}: 1080px <img> SVG failed: {std_img_metrics}"
 
     # 3. Desktop Fit Page check
     page.click('#zoom-fit-page')

@@ -1,15 +1,23 @@
 import { parse as parseYaml } from 'yaml';
 import {
   VALID_THEMES,
+  type DensityMode,
+  type GroupSpec,
   type HouseSpec,
+  type InvariantPillarSpec,
   type LayerSpec,
   type ModuleSpec,
+  type ModuleTone,
   type ParseHouseResult,
+  type RailSectionSpec,
   type RailSpec,
   type RawRailCheck,
   type SemanticDiagnostic,
   type ThemeId,
 } from './types.ts';
+
+const VALID_DENSITIES: readonly DensityMode[] = ['standard', 'poster'] as const;
+const VALID_TONES: readonly ModuleTone[] = ['default', 'accent', 'info', 'warn', 'ok'] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -53,6 +61,14 @@ function asStringList(value: unknown): string[] {
   return [];
 }
 
+function parseTone(raw: unknown): ModuleTone | undefined {
+  const candidate = asNonEmptyString(raw);
+  if (candidate && (VALID_TONES as readonly string[]).includes(candidate)) {
+    return candidate as ModuleTone;
+  }
+  return undefined;
+}
+
 function parseRail(
   raw: unknown,
   defaultId: string,
@@ -77,13 +93,20 @@ function parseRail(
     return { provided: true, empty: true };
   }
   const items = asStringList(raw.items ?? raw.entries ?? raw.rules ?? raw.points);
+  const rawSections = Array.isArray(raw.sections) ? raw.sections : [];
+  const sections: RailSectionSpec[] = [];
+  for (const sec of rawSections) {
+    if (!isRecord(sec)) continue;
+    const secTitle = asNonEmptyString(sec.title);
+    const secItems = asStringList(sec.items ?? sec.entries);
+    if (secTitle && secItems.length > 0) {
+      sections.push({ title: secTitle, items: secItems });
+    }
+  }
   const subtitle = asNonEmptyString(raw.subtitle);
   const title = asNonEmptyString(raw.title) ?? defaultTitle;
   const id = asNonEmptyString(raw.id) ?? defaultId;
-  if (items.length === 0 && !subtitle && !asNonEmptyString(raw.title)) {
-    return { provided: true, empty: true };
-  }
-  if (items.length === 0) {
+  if (items.length === 0 && sections.length === 0) {
     return { provided: true, empty: true };
   }
   return {
@@ -94,7 +117,64 @@ function parseRail(
       title,
       ...(subtitle ? { subtitle } : {}),
       items,
+      ...(sections.length > 0 ? { sections } : {}),
     },
+  };
+}
+
+function parseModuleEntry(
+  rawMod: unknown,
+  prefixId: string,
+  modIdx: number,
+  diagPath: string,
+  diagnostics: SemanticDiagnostic[],
+): ModuleSpec | null {
+  if (typeof rawMod === 'string') {
+    const modTitle = rawMod.trim();
+    if (!modTitle) return null;
+    return {
+      id: slugify(modTitle, `${prefixId}-mod-${modIdx + 1}`),
+      title: modTitle,
+      items: [],
+    };
+  }
+  if (!isRecord(rawMod)) {
+    diagnostics.push({
+      code: 'INVALID_MODULE',
+      severity: 'error',
+      path: diagPath,
+      message: `Module at ${diagPath} must be an object or string.`,
+      repairHint: 'Define `{ id, title, items: [...] }` for each module.',
+    });
+    return null;
+  }
+  const modTitle = asNonEmptyString(rawMod.title) ?? '';
+  if (!modTitle) {
+    diagnostics.push({
+      code: 'MISSING_MODULE_TITLE',
+      severity: 'error',
+      path: `${diagPath}.title`,
+      message: `Module at ${diagPath} is missing a \`title\`.`,
+      repairHint: 'Provide a concise module name.',
+    });
+  }
+  const modId = asNonEmptyString(rawMod.id) ?? slugify(modTitle, `${prefixId}-mod-${modIdx + 1}`);
+  const modBadge = asNonEmptyString(rawMod.badge);
+  const accent = rawMod.accent === true;
+  const tone = parseTone(rawMod.tone);
+  const items = asStringList(rawMod.items ?? rawMod.classifications ?? rawMod.categories);
+  const pills = asStringList(rawMod.pills ?? rawMod.tags);
+  const meta = asNonEmptyString(rawMod.meta);
+
+  return {
+    id: modId,
+    title: modTitle || modId,
+    ...(modBadge ? { badge: modBadge } : {}),
+    ...(accent ? { accent: true } : {}),
+    ...(tone ? { tone } : {}),
+    items,
+    ...(pills.length > 0 ? { pills } : {}),
+    ...(meta ? { meta } : {}),
   };
 }
 
@@ -191,14 +271,34 @@ export function parseHouseSpec(source: string): ParseHouseResult {
     }
   }
 
+  let density: DensityMode | undefined;
+  if (parsed.density !== undefined) {
+    const candidate = asNonEmptyString(parsed.density);
+    if (candidate && (VALID_DENSITIES as readonly string[]).includes(candidate)) {
+      density = candidate as DensityMode;
+    } else {
+      diagnostics.push({
+        code: 'INVALID_DENSITY',
+        severity: 'error',
+        path: 'density',
+        message: `Unknown density "${String(parsed.density)}".`,
+        actual: String(parsed.density),
+        expected: VALID_DENSITIES.join(' | '),
+        repairHint: `Choose one of: ${VALID_DENSITIES.join(', ')}.`,
+      });
+    }
+  }
+
   // Parse roof
   let roofLabel = isZh ? '设计目标' : 'DESIGN GOAL';
   let roofGoal = '';
+  let roofMetrics: string[] = [];
   if (typeof parsed.roof === 'string') {
     roofGoal = parsed.roof.trim();
   } else if (isRecord(parsed.roof)) {
     roofLabel = asNonEmptyString(parsed.roof.label) ?? roofLabel;
     roofGoal = asNonEmptyString(parsed.roof.goal) ?? asNonEmptyString(parsed.roof.text) ?? '';
+    roofMetrics = asStringList(parsed.roof.metrics);
   }
 
   if (!roofGoal) {
@@ -236,7 +336,7 @@ export function parseHouseSpec(source: string): ParseHouseResult {
       code: 'MISSING_LAYERS',
       severity: 'error',
       path: 'layers',
-      message: 'Specification must define a `layers` array (3–5 responsibility layers).',
+      message: 'Specification must define a `layers` array (3–5 responsibility layers, or 3–8 in poster mode).',
       repairHint: 'Add `layers:` with 3 to 5 responsibility layers, each containing 2 to 5 modules.',
     });
   } else {
@@ -266,61 +366,62 @@ export function parseHouseSpec(source: string): ParseHouseResult {
       const layerId = asNonEmptyString(rawLayer.id) ?? slugify(layerTitle, `layer-${layerIdx + 1}`);
       const layerSubtitle = asNonEmptyString(rawLayer.subtitle);
       const layerBadge = asNonEmptyString(rawLayer.badge);
-      const modules: ModuleSpec[] = [];
+      const flowLabel = asNonEmptyString(rawLayer.flowLabel);
+      const columns =
+        typeof rawLayer.columns === 'number' && Number.isInteger(rawLayer.columns) && rawLayer.columns > 0
+          ? rawLayer.columns
+          : undefined;
 
-      if (!Array.isArray(rawLayer.modules)) {
+      const groups: GroupSpec[] = [];
+      if (Array.isArray(rawLayer.groups)) {
+        rawLayer.groups.forEach((rawGroup, groupIdx) => {
+          if (!isRecord(rawGroup)) return;
+          const groupTitle = asNonEmptyString(rawGroup.title) ?? `Group ${groupIdx + 1}`;
+          const groupId = asNonEmptyString(rawGroup.id) ?? slugify(groupTitle, `${layerId}-group-${groupIdx + 1}`);
+          const groupBadge = asNonEmptyString(rawGroup.badge);
+          const groupTone = parseTone(rawGroup.tone);
+          const groupMods: ModuleSpec[] = [];
+          if (Array.isArray(rawGroup.modules)) {
+            rawGroup.modules.forEach((rawMod, modIdx) => {
+              const mod = parseModuleEntry(
+                rawMod,
+                groupId,
+                modIdx,
+                `layers[${layerIdx}].groups[${groupIdx}].modules[${modIdx}]`,
+                diagnostics,
+              );
+              if (mod) groupMods.push(mod);
+            });
+          }
+          groups.push({
+            id: groupId,
+            title: groupTitle,
+            ...(groupBadge ? { badge: groupBadge } : {}),
+            ...(groupTone ? { tone: groupTone } : {}),
+            modules: groupMods,
+          });
+        });
+      }
+
+      const modules: ModuleSpec[] = [];
+      if (!Array.isArray(rawLayer.modules) && groups.length === 0) {
         diagnostics.push({
           code: 'MISSING_MODULES',
           severity: 'error',
           path: `layers[${layerIdx}].modules`,
-          message: `Layer "${layerTitle || layerId}" must define a \`modules\` array.`,
-          repairHint: 'Add 2 to 5 modules under `modules:`, each with `title` and `items` classifications.',
+          message: `Layer "${layerTitle || layerId}" must define \`modules\` or \`groups\`.`,
+          repairHint: 'Add 2 to 5 modules under `modules:` (or sub-domain blocks under `groups:`).',
         });
-      } else {
+      } else if (Array.isArray(rawLayer.modules)) {
         rawLayer.modules.forEach((rawMod, modIdx) => {
-          if (typeof rawMod === 'string') {
-            const modTitle = rawMod.trim();
-            if (modTitle) {
-              modules.push({
-                id: slugify(modTitle, `${layerId}-mod-${modIdx + 1}`),
-                title: modTitle,
-                items: [],
-              });
-            }
-            return;
-          }
-          if (!isRecord(rawMod)) {
-            diagnostics.push({
-              code: 'INVALID_MODULE',
-              severity: 'error',
-              path: `layers[${layerIdx}].modules[${modIdx}]`,
-              message: `Module at layers[${layerIdx}].modules[${modIdx}] must be an object or string.`,
-              repairHint: 'Define `{ id, title, items: [...] }` for each module.',
-            });
-            return;
-          }
-          const modTitle = asNonEmptyString(rawMod.title) ?? '';
-          if (!modTitle) {
-            diagnostics.push({
-              code: 'MISSING_MODULE_TITLE',
-              severity: 'error',
-              path: `layers[${layerIdx}].modules[${modIdx}].title`,
-              message: `Module at layers[${layerIdx}].modules[${modIdx}] is missing a \`title\`.`,
-              repairHint: 'Provide a concise module name.',
-            });
-          }
-          const modId = asNonEmptyString(rawMod.id) ?? slugify(modTitle, `${layerId}-mod-${modIdx + 1}`);
-          const modBadge = asNonEmptyString(rawMod.badge);
-          const accent = rawMod.accent === true;
-          const items = asStringList(rawMod.items ?? rawMod.classifications ?? rawMod.categories);
-
-          modules.push({
-            id: modId,
-            title: modTitle || modId,
-            ...(modBadge ? { badge: modBadge } : {}),
-            ...(accent ? { accent: true } : {}),
-            items,
-          });
+          const mod = parseModuleEntry(
+            rawMod,
+            layerId,
+            modIdx,
+            `layers[${layerIdx}].modules[${modIdx}]`,
+            diagnostics,
+          );
+          if (mod) modules.push(mod);
         });
       }
 
@@ -329,6 +430,9 @@ export function parseHouseSpec(source: string): ParseHouseResult {
         title: layerTitle || layerId,
         ...(layerSubtitle ? { subtitle: layerSubtitle } : {}),
         ...(layerBadge ? { badge: layerBadge } : {}),
+        ...(columns ? { columns } : {}),
+        ...(flowLabel ? { flowLabel } : {}),
+        ...(groups.length > 0 ? { groups } : {}),
         modules,
       });
     });
@@ -338,6 +442,7 @@ export function parseHouseSpec(source: string): ParseHouseResult {
   let bottomLabel = isZh ? '架构边界与不变量' : 'ARCHITECTURAL INVARIANT';
   let bottomInvariant = '';
   let bottomNote: string | undefined;
+  const bottomPillars: InvariantPillarSpec[] = [];
 
   if (typeof parsed.bottomBar === 'string') {
     bottomInvariant = parsed.bottomBar.trim();
@@ -349,6 +454,16 @@ export function parseHouseSpec(source: string): ParseHouseResult {
       asNonEmptyString(parsed.bottomBar.outcome) ??
       '';
     bottomNote = asNonEmptyString(parsed.bottomBar.note);
+    if (Array.isArray(parsed.bottomBar.pillars)) {
+      for (const p of parsed.bottomBar.pillars) {
+        if (!isRecord(p)) continue;
+        const pTitle = asNonEmptyString(p.title);
+        const pDetail = asNonEmptyString(p.detail ?? p.text);
+        if (pTitle && pDetail) {
+          bottomPillars.push({ title: pTitle, detail: pDetail });
+        }
+      }
+    }
   } else if (typeof parsed.bottomInvariant === 'string') {
     bottomInvariant = parsed.bottomInvariant.trim();
   }
@@ -373,9 +488,11 @@ export function parseHouseSpec(source: string): ParseHouseResult {
     ...(subtitle ? { subtitle } : {}),
     locale: inferredLocale,
     theme,
+    ...(density ? { density } : {}),
     roof: {
       label: roofLabel,
       goal: roofGoal,
+      ...(roofMetrics.length > 0 ? { metrics: roofMetrics } : {}),
     },
     ...(leftParsed.rail ? { leftRail: leftParsed.rail } : {}),
     layers,
@@ -384,6 +501,7 @@ export function parseHouseSpec(source: string): ParseHouseResult {
       label: bottomLabel,
       invariant: bottomInvariant,
       ...(bottomNote ? { note: bottomNote } : {}),
+      ...(bottomPillars.length > 0 ? { pillars: bottomPillars } : {}),
     },
   };
 

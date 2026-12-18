@@ -1,9 +1,10 @@
-import type {
-  BilingualCompareResult,
-  HouseSpec,
-  RawRailCheck,
-  SemanticDiagnostic,
-  ValidationOptions,
+import {
+  getLayerModules,
+  type BilingualCompareResult,
+  type HouseSpec,
+  type RawRailCheck,
+  type SemanticDiagnostic,
+  type ValidationOptions,
 } from './types.ts';
 
 export function normalizeTokens(input: string): string[] {
@@ -118,7 +119,6 @@ export function isRoofEchoingTitle(title: string, goal: string): boolean {
   const goalTokens = normalizeTokens(goal);
   const sim = jaccardSimilarity(titleTokens, goalTokens);
 
-  // If almost all tokens overlap and goal adds no tension clause
   if (sim >= 0.72 && !hasGoalTension(goal)) {
     return true;
   }
@@ -140,6 +140,9 @@ export function validateHouseSemantics(
 ): SemanticDiagnostic[] {
   const diagnostics: SemanticDiagnostic[] = [];
   const strict = options.strict === true;
+  const isPoster = spec.density === 'poster';
+  const maxLayers = isPoster ? 8 : 5;
+  const maxModulesPerLayer = isPoster ? 8 : 5;
 
   // 1. Roof goal vs title repetition & tension check
   if (spec.roof.goal) {
@@ -175,7 +178,7 @@ export function validateHouseSemantics(
       severity: strict ? 'error' : 'warning',
       path: 'leftRail',
       message: '`leftRail` was declared without real items and was automatically omitted.',
-      repairHint: 'Either populate `leftRail.items` with concrete entry/context conditions or remove `leftRail`.',
+      repairHint: 'Either populate `leftRail.items` / `leftRail.sections` with concrete entries or remove `leftRail`.',
     });
   }
   if (rawFlags.rightRailProvided && rawFlags.rightRailEmpty) {
@@ -185,27 +188,27 @@ export function validateHouseSemantics(
       path: 'rightRail',
       message: '`rightRail` was declared without real items and was automatically omitted.',
       repairHint:
-        'Either populate `rightRail.items` with governance/operational constraints or remove `rightRail`.',
+        'Either populate `rightRail.items` / `rightRail.sections` with constraints or remove `rightRail`.',
     });
   }
 
-  // 3. Layer count bounds (3–5)
-  if (spec.layers.length < 3 || spec.layers.length > 5) {
+  // 3. Layer count bounds (3–5 standard, 3–8 poster)
+  if (spec.layers.length < 3 || spec.layers.length > maxLayers) {
     diagnostics.push({
       code: 'LAYER_COUNT_OUT_OF_RANGE',
       severity: 'error',
       path: 'layers',
-      message: `House diagram requires 3 to 5 responsibility layers, found ${spec.layers.length}.`,
+      message: `House diagram (${spec.density ?? 'standard'}) requires 3 to ${maxLayers} responsibility layers, found ${spec.layers.length}.`,
       actual: spec.layers.length,
-      expected: '3-5',
+      expected: `3-${maxLayers}`,
       repairHint:
         spec.layers.length < 3
-          ? 'Separate distinct kinds of responsibility (e.g. facts/state, shared capabilities, orchestration/policy, operations) into 3–5 layers.'
-          : 'Consolidate layers by responsibility boundary so the poster stays within 3–5 scannable layers.',
+          ? `Separate distinct kinds of responsibility into 3–${maxLayers} layers.`
+          : `Consolidate layers by responsibility boundary to stay within 3–${maxLayers} scannable layers.`,
     });
   }
 
-  // 4. Module count bounds (2–5 per layer) & unique IDs
+  // 4. Module & group bounds + unique IDs
   const layerIds = new Set<string>();
   const moduleIds = new Set<string>();
 
@@ -222,18 +225,72 @@ export function validateHouseSemantics(
     }
     layerIds.add(layer.id);
 
-    if (layer.modules.length < 2 || layer.modules.length > 5) {
+    const layerMods = getLayerModules(layer);
+    if (layerMods.length < 2 || layerMods.length > maxModulesPerLayer) {
       diagnostics.push({
         code: 'MODULE_COUNT_OUT_OF_RANGE',
         severity: 'error',
         path: `layers[${layerIdx}].modules`,
-        message: `Layer "${layer.title}" has ${layer.modules.length} module(s); expected 2 to 5 modules per layer.`,
-        actual: layer.modules.length,
-        expected: '2-5',
+        message: `Layer "${layer.title}" has ${layerMods.length} module(s); expected 2 to ${maxModulesPerLayer} modules per layer.`,
+        actual: layerMods.length,
+        expected: `2-${maxModulesPerLayer}`,
         repairHint:
-          layer.modules.length < 2
+          layerMods.length < 2
             ? 'Split a monolithic module into distinct sibling capabilities or merge the layer if it holds only one box.'
-            : 'Group fine-grained boxes into 2–5 modules and move sub-capabilities into `items`.',
+            : `Group fine-grained boxes into 2–${maxModulesPerLayer} modules or set \`density: poster\` with sub-domain groups.`,
+      });
+    }
+
+    if (layer.groups) {
+      const groupIds = new Set<string>();
+      layer.groups.forEach((group, groupIdx) => {
+        if (groupIds.has(group.id)) {
+          diagnostics.push({
+            code: 'DUPLICATE_GROUP_ID',
+            severity: 'error',
+            path: `layers[${layerIdx}].groups[${groupIdx}].id`,
+            message: `Duplicate group id "${group.id}" in layer "${layer.id}".`,
+            actual: group.id,
+            repairHint: 'Give each sub-domain group inside a layer a unique `id`.',
+          });
+        }
+        groupIds.add(group.id);
+
+        if (group.modules.length < 1 || group.modules.length > 4) {
+          diagnostics.push({
+            code: 'GROUP_MODULE_COUNT_OUT_OF_RANGE',
+            severity: 'error',
+            path: `layers[${layerIdx}].groups[${groupIdx}].modules`,
+            message: `Group "${group.title}" has ${group.modules.length} module(s); expected 1 to 4 per sub-domain group.`,
+            actual: group.modules.length,
+            expected: '1-4',
+            repairHint: 'Keep 1 to 4 cohesive modules inside each sub-domain group.',
+          });
+        }
+
+        group.modules.forEach((mod, modIdx) => {
+          if (moduleIds.has(mod.id)) {
+            diagnostics.push({
+              code: 'DUPLICATE_MODULE_ID',
+              severity: 'error',
+              path: `layers[${layerIdx}].groups[${groupIdx}].modules[${modIdx}].id`,
+              message: `Duplicate module id "${mod.id}".`,
+              actual: mod.id,
+              repairHint: 'Assign a unique `id` to every module across the house.',
+            });
+          }
+          moduleIds.add(mod.id);
+
+          if (mod.items.length === 0) {
+            diagnostics.push({
+              code: 'MODULE_MISSING_CLASSIFICATIONS',
+              severity: strict ? 'error' : 'warning',
+              path: `layers[${layerIdx}].groups[${groupIdx}].modules[${modIdx}].items`,
+              message: `Module "${mod.title}" has no second-level classification items.`,
+              repairHint: 'Add 2–4 short classifications under `items:` so readers can place capabilities inside the module.',
+            });
+          }
+        });
       });
     }
 
@@ -284,55 +341,101 @@ export function validateHouseSemantics(
 export function compareSpecs(left: HouseSpec, right: HouseSpec): BilingualCompareResult {
   const diagnostics: SemanticDiagnostic[] = [];
 
+  const leftDensity = left.density ?? 'standard';
+  const rightDensity = right.density ?? 'standard';
+  if (leftDensity !== rightDensity) {
+    diagnostics.push({
+      code: 'PARITY_DENSITY_MISMATCH',
+      severity: 'error',
+      path: 'density',
+      message: `Density mode differs: "${leftDensity}" vs "${rightDensity}".`,
+      actual: `${leftDensity} vs ${rightDensity}`,
+      expected: leftDensity,
+      repairHint: 'Ensure both localized specs share the same `density` mode.',
+    });
+  }
+
+  const leftMetrics = left.roof.metrics?.length ?? 0;
+  const rightMetrics = right.roof.metrics?.length ?? 0;
+  if (leftMetrics !== rightMetrics) {
+    diagnostics.push({
+      code: 'PARITY_ROOF_METRICS',
+      severity: 'warning',
+      path: 'roof.metrics',
+      message: `Roof metrics count differs (${leftMetrics} vs ${rightMetrics}).`,
+      actual: `${leftMetrics} vs ${rightMetrics}`,
+      expected: leftMetrics,
+      repairHint: 'Align `roof.metrics` items one-to-one across both language specs.',
+    });
+  }
+
   const leftHasLeftRail = Boolean(left.leftRail);
   const rightHasLeftRail = Boolean(right.leftRail);
   const leftHasRightRail = Boolean(left.rightRail);
   const rightHasRightRail = Boolean(right.rightRail);
   const railsMatch = leftHasLeftRail === rightHasLeftRail && leftHasRightRail === rightHasRightRail;
 
-  if (leftHasLeftRail !== rightHasLeftRail) {
-    diagnostics.push({
-      code: 'PARITY_RAIL_MISMATCH',
-      severity: 'error',
-      path: 'leftRail',
-      message: `Left rail presence differs between "${left.id}" (${leftHasLeftRail}) and "${right.id}" (${rightHasLeftRail}).`,
-      actual: `${leftHasLeftRail} vs ${rightHasLeftRail}`,
-      expected: 'identical presence',
-      repairHint: 'Ensure both localized specs either include `leftRail` or omit it.',
-    });
-  } else if (left.leftRail && right.leftRail && left.leftRail.items.length !== right.leftRail.items.length) {
-    diagnostics.push({
-      code: 'PARITY_RAIL_ITEM_COUNT',
-      severity: 'warning',
-      path: 'leftRail.items',
-      message: `Left rail item count differs (${left.leftRail.items.length} vs ${right.leftRail.items.length}).`,
-      actual: `${left.leftRail.items.length} vs ${right.leftRail.items.length}`,
-      expected: 'matching item counts',
-      repairHint: 'Align bullet points in `leftRail.items` across both language versions.',
-    });
-  }
+  const checkRailParity = (
+    lRail: HouseSpec['leftRail'],
+    rRail: HouseSpec['leftRail'],
+    pathName: 'leftRail' | 'rightRail',
+  ) => {
+    if (Boolean(lRail) !== Boolean(rRail)) {
+      diagnostics.push({
+        code: 'PARITY_RAIL_MISMATCH',
+        severity: 'error',
+        path: pathName,
+        message: `${pathName} presence differs between "${left.id}" (${Boolean(lRail)}) and "${right.id}" (${Boolean(rRail)}).`,
+        actual: `${Boolean(lRail)} vs ${Boolean(rRail)}`,
+        expected: 'identical presence',
+        repairHint: `Ensure both localized specs either include \`${pathName}\` or omit it.`,
+      });
+      return;
+    }
+    if (!lRail || !rRail) return;
+    if (lRail.items.length !== rRail.items.length) {
+      diagnostics.push({
+        code: 'PARITY_RAIL_ITEM_COUNT',
+        severity: 'warning',
+        path: `${pathName}.items`,
+        message: `${pathName} item count differs (${lRail.items.length} vs ${rRail.items.length}).`,
+        actual: `${lRail.items.length} vs ${rRail.items.length}`,
+        expected: 'matching item counts',
+        repairHint: `Align bullet points in \`${pathName}.items\` across both language versions.`,
+      });
+    }
+    const lSec = lRail.sections?.length ?? 0;
+    const rSec = rRail.sections?.length ?? 0;
+    if (lSec !== rSec) {
+      diagnostics.push({
+        code: 'PARITY_RAIL_SECTION_COUNT',
+        severity: 'warning',
+        path: `${pathName}.sections`,
+        message: `${pathName} section count differs (${lSec} vs ${rSec}).`,
+        actual: `${lSec} vs ${rSec}`,
+        expected: lSec,
+        repairHint: `Align \`${pathName}.sections\` structure across both language versions.`,
+      });
+    } else if (lRail.sections && rRail.sections) {
+      lRail.sections.forEach((sec, idx) => {
+        const other = rRail.sections![idx]!;
+        if (sec.items.length !== other.items.length) {
+          diagnostics.push({
+            code: 'PARITY_RAIL_ITEM_COUNT',
+            severity: 'warning',
+            path: `${pathName}.sections[${idx}].items`,
+            message: `${pathName} section ${idx} item count differs (${sec.items.length} vs ${other.items.length}).`,
+            actual: `${sec.items.length} vs ${other.items.length}`,
+            expected: sec.items.length,
+            repairHint: `Align section items across \`${pathName}.sections[${idx}]\`.`,
+          });
+        }
+      });
+    }
+  };
 
-  if (leftHasRightRail !== rightHasRightRail) {
-    diagnostics.push({
-      code: 'PARITY_RAIL_MISMATCH',
-      severity: 'error',
-      path: 'rightRail',
-      message: `Right rail presence differs between "${left.id}" (${leftHasRightRail}) and "${right.id}" (${rightHasRightRail}).`,
-      actual: `${leftHasRightRail} vs ${rightHasRightRail}`,
-      expected: 'identical presence',
-      repairHint: 'Ensure both localized specs either include `rightRail` or omit it.',
-    });
-  } else if (left.rightRail && right.rightRail && left.rightRail.items.length !== right.rightRail.items.length) {
-    diagnostics.push({
-      code: 'PARITY_RAIL_ITEM_COUNT',
-      severity: 'warning',
-      path: 'rightRail.items',
-      message: `Right rail item count differs (${left.rightRail.items.length} vs ${right.rightRail.items.length}).`,
-      actual: `${left.rightRail.items.length} vs ${right.rightRail.items.length}`,
-      expected: 'matching item counts',
-      repairHint: 'Align constraint items in `rightRail.items` across both language versions.',
-    });
-  }
+  checkRailParity(left.leftRail, right.leftRail, 'leftRail');
+  checkRailParity(left.rightRail, right.rightRail, 'rightRail');
 
   if (left.layers.length !== right.layers.length) {
     diagnostics.push({
@@ -363,22 +466,53 @@ export function compareSpecs(left: HouseSpec, right: HouseSpec): BilingualCompar
       });
     }
 
-    if (lLayer.modules.length !== rLayer.modules.length) {
+    const lGroups = lLayer.groups ?? [];
+    const rGroups = rLayer.groups ?? [];
+    if (lGroups.length !== rGroups.length) {
+      diagnostics.push({
+        code: 'PARITY_GROUP_COUNT',
+        severity: 'error',
+        path: `layers[${i}].groups`,
+        message: `Group count mismatch in layer "${lLayer.id}": ${lGroups.length} vs ${rGroups.length}.`,
+        actual: `${lGroups.length} vs ${rGroups.length}`,
+        expected: lGroups.length,
+        repairHint: 'Ensure both localized specs share the same sub-domain `groups` in each layer.',
+      });
+    } else {
+      for (let g = 0; g < lGroups.length; g += 1) {
+        if (lGroups[g]!.id !== rGroups[g]!.id) {
+          diagnostics.push({
+            code: 'PARITY_GROUP_ID',
+            severity: 'error',
+            path: `layers[${i}].groups[${g}].id`,
+            message: `Group id mismatch at ${lLayer.id}.groups[${g}]: "${lGroups[g]!.id}" vs "${rGroups[g]!.id}".`,
+            actual: `${lGroups[g]!.id} vs ${rGroups[g]!.id}`,
+            expected: lGroups[g]!.id,
+            repairHint: 'Share identical group `id` values across both localized specs.',
+          });
+        }
+      }
+    }
+
+    const lMods = getLayerModules(lLayer);
+    const rMods = getLayerModules(rLayer);
+
+    if (lMods.length !== rMods.length) {
       diagnostics.push({
         code: 'PARITY_MODULE_COUNT',
         severity: 'error',
         path: `layers[${i}].modules`,
-        message: `Module count mismatch in layer "${lLayer.id}": ${lLayer.modules.length} vs ${rLayer.modules.length}.`,
-        actual: `${lLayer.modules.length} vs ${rLayer.modules.length}`,
-        expected: lLayer.modules.length,
+        message: `Module count mismatch in layer "${lLayer.id}": ${lMods.length} vs ${rMods.length}.`,
+        actual: `${lMods.length} vs ${rMods.length}`,
+        expected: lMods.length,
         repairHint: 'Ensure each layer has identical module boxes across both locales.',
       });
     }
 
-    const sharedMods = Math.min(lLayer.modules.length, rLayer.modules.length);
+    const sharedMods = Math.min(lMods.length, rMods.length);
     for (let j = 0; j < sharedMods; j += 1) {
-      const lMod = lLayer.modules[j]!;
-      const rMod = rLayer.modules[j]!;
+      const lMod = lMods[j]!;
+      const rMod = rMods[j]!;
       if (lMod.id !== rMod.id) {
         diagnostics.push({
           code: 'PARITY_MODULE_ID',
@@ -401,11 +535,38 @@ export function compareSpecs(left: HouseSpec, right: HouseSpec): BilingualCompar
           repairHint: 'Keep localized second-level classification lists aligned one-to-one.',
         });
       }
+      const lPills = lMod.pills?.length ?? 0;
+      const rPills = rMod.pills?.length ?? 0;
+      if (lPills !== rPills) {
+        diagnostics.push({
+          code: 'PARITY_PILL_COUNT',
+          severity: 'warning',
+          path: `layers[${i}].modules[${j}].pills`,
+          message: `Tech/protocol pill count differs in "${lMod.id}": ${lPills} vs ${rPills}.`,
+          actual: `${lPills} vs ${rPills}`,
+          expected: lPills,
+          repairHint: 'Keep `pills` lists aligned across both locales.',
+        });
+      }
     }
   }
 
-  const modulesLeft = left.layers.reduce((sum, l) => sum + l.modules.length, 0);
-  const modulesRight = right.layers.reduce((sum, l) => sum + l.modules.length, 0);
+  const leftPillars = left.bottomBar.pillars?.length ?? 0;
+  const rightPillars = right.bottomBar.pillars?.length ?? 0;
+  if (leftPillars !== rightPillars) {
+    diagnostics.push({
+      code: 'PARITY_PILLAR_COUNT',
+      severity: 'warning',
+      path: 'bottomBar.pillars',
+      message: `Bottom bar pillar count differs (${leftPillars} vs ${rightPillars}).`,
+      actual: `${leftPillars} vs ${rightPillars}`,
+      expected: leftPillars,
+      repairHint: 'Align `bottomBar.pillars` across both locales.',
+    });
+  }
+
+  const modulesLeft = left.layers.reduce((sum, l) => sum + getLayerModules(l).length, 0);
+  const modulesRight = right.layers.reduce((sum, l) => sum + getLayerModules(l).length, 0);
   const hasErrors = diagnostics.some((d) => d.severity === 'error');
 
   return {

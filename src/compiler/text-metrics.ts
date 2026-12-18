@@ -143,7 +143,7 @@ export function stringHasCjk(text: string): boolean {
 
 export function isMonospaceFont(fontFamily?: string): boolean {
   if (!fontFamily) return false;
-  return /\b(?:ui-monospace|monospace|geist mono|jetbrains mono|fira code|sfmono-regular|menlo|consolas|courier)\b/i.test(
+  return /\b(?:ui-monospace|monospace|mono|geist mono|jetbrains mono|fira code|sfmono-regular|menlo|consolas|courier)\b/i.test(
     fontFamily,
   );
 }

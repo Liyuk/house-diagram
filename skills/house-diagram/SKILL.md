@@ -23,17 +23,19 @@ Fill out this outline before writing YAML or SVG:
 
 ```text
 Title / framing:  [What system or capability space the reader is looking at]
+Density mode:     [standard (1080px, 3–5 layers × 2–5 modules) OR poster (1440px, 3–8 layers × 2–8 modules with sub-domain groups)]
 Roof goal:        [One sentence: outcome + architectural tension/constraint — never repeat the title]
-Left rail:        [Entry conditions / context / caller surfaces — OMIT if empty]
-Central layers:   [3–5 responsibility layers ("what kind of thing belongs here?", not team org charts)]
-                  [Each layer has 2–5 modules with second-level classifications]
-Right rail:       [Governance / operational constraints / limits — OMIT if empty]
-Bottom invariant: [One judgment statement: what may vary, what stays stable, and what crosses a boundary]
+Roof metrics:     [Optional in poster mode: 2–4 concise SLA / scale chips]
+Left rail:        [Entry conditions / caller surfaces (flat items or rail.sections) — OMIT if empty]
+Central layers:   [3–5 standard or 3–8 poster responsibility layers ("what kind of thing belongs here?")]
+                  [Modules (2–5 standard / 2–8 poster) or sub-domain groups (1–4 modules each) + items, optional tone/pills/meta, optional inter-layer flowLabel]
+Right rail:       [Governance / operational constraints / limits (flat items or rail.sections) — OMIT if empty]
+Bottom invariant: [One judgment statement + optional 2–4 bottomBar.pillars in poster mode]
 ```
 
 ## Step 3: Author `.house.yaml` and verify semantics
 
-Keep the YAML concise and localized per target language (`example.zh.house.yaml` + `example.house.yaml`), sharing identical ASCII `id` keys across layers and modules:
+Keep the YAML concise and localized per target language (`example.zh.house.yaml` + `example.house.yaml`), sharing identical ASCII `id` keys across layers, sub-domain `groups`, and modules:
 
 ```bash
 npx house-diagram check path/to/architecture.house.yaml --strict
@@ -43,7 +45,7 @@ npx house-diagram compare path/to/arch.zh.house.yaml path/to/arch.house.yaml
 
 Ensure:
 1. `roof.goal` states an outcome and tension (e.g. `"Reuse stable capabilities while keeping local differences governable"`), never a subject noun echoing `title`.
-2. `layers` has **3–5** layers; each layer has **2–5** modules with second-level `items`.
+2. In `standard` mode: **3–5** layers × **2–5** modules. In `density: poster` mode: **3–8** layers × **2–8** modules (optional `groups` with **1–4** modules each), plus semantic `tone` (`default | accent | info | warn | ok`), `pills`, bottom-pinned `meta`, `flowLabel`, and `bottomBar.pillars`.
 3. Empty `leftRail` or `rightRail` entries are omitted rather than padded for symmetry.
 
 ## Step 4: Compile desktop + mobile SVGs and canonical Mermaid
@@ -60,9 +62,9 @@ npx house-diagram compile architecture.house.yaml \
 ```
 
 This produces:
-- `architecture.svg` — self-contained `1080px` desktop poster (no external `@import` fonts, safe inside `<img src="...svg">`).
-- `architecture.mobile.svg` — reflowed `375px` vertical layout keeping every label `>= 10.5px` effective size on phones.
-- `architecture.mmd` — canonical Mermaid `flowchart TB` semantic source for diffable Markdown/Git history.
+- `architecture.svg` — self-contained `1080px` (`standard`) or `1440px` (`poster`) desktop SVG (no external `@import` fonts, safe inside `<img src="...svg">`).
+- `architecture.mobile.svg` — reflowed `375px` vertical layout collapsing groups, rails, metrics, and pillars while keeping every label `>= 10.5px` effective size on phones.
+- `architecture.mmd` — canonical Mermaid `flowchart TB` semantic source (with nested `G_<id>` subgraphs and labeled flow edges) for diffable Markdown/Git history.
 
 ## Step 5: Lint any standalone or hand-edited SVG before handoff
 

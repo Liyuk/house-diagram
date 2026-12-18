@@ -1,4 +1,5 @@
 import { isBoldWeight } from '../compiler/text-metrics.ts';
+import { getLayerModules } from '../dsl/types.ts';
 import { compareSpecs, validateHouseSemantics } from '../dsl/validator.ts';
 import { compositeOver, contrastRatio, formatHexColor, parseCssColor, type RgbaColor } from './contrast.ts';
 import { parseSvgDocument, type ParsedRect, type ParsedTextLine } from './svg-parser.ts';
@@ -537,7 +538,10 @@ export function lintSvg(svgSource: string, options: LintOptions = {}): LintRepor
     ];
     options.spec.layers.forEach((layer, li) => {
       expectedLabels.push({ path: `layers[${li}].title`, text: layer.title });
-      layer.modules.forEach((mod, mi) => {
+      layer.groups?.forEach((group, gi) => {
+        expectedLabels.push({ path: `layers[${li}].groups[${gi}].title`, text: group.title });
+      });
+      getLayerModules(layer).forEach((mod, mi) => {
         expectedLabels.push({ path: `layers[${li}].modules[${mi}].title`, text: mod.title });
       });
     });

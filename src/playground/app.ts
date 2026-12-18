@@ -2,7 +2,7 @@ import { compileHouseToMermaid } from '../compiler/mermaid-emitter.ts';
 import { compileHouseToSvg } from '../compiler/svg-emitter.ts';
 import { HOUSE_THEMES } from '../compiler/themes.ts';
 import { parseHouseSpec } from '../dsl/parser.ts';
-import { VALID_THEMES, type HouseSpec, type ThemeId } from '../dsl/types.ts';
+import { getLayerModules, VALID_THEMES, type HouseSpec, type ThemeId } from '../dsl/types.ts';
 import { compareSpecs, validateHouseSemantics } from '../dsl/validator.ts';
 import { BROKEN_AI_SVG_SAMPLE, BUILTIN_EXAMPLES, getBuiltinExample } from '../examples/catalog.ts';
 import { lintSvg } from '../linter/engine.ts';
@@ -39,17 +39,18 @@ const THEME_LABELS_ZH: Record<ThemeId, string> = {
 
 const UI_COPY = {
   en: {
-    pageTitle: 'house-diagram — Goal-Driven Capability House Compiler & Visual SVG Linter',
-    brandKicker: 'v1.3.0 · ZERO-SERVER',
-    brandSub: 'Goal-Driven Capability House Compiler & Visual SVG Linter',
+    pageTitle: 'house-diagram — High-Density Capability House Compiler & Visual SVG Linter',
+    brandKicker: 'v2.0.0 · ZERO-SERVER',
+    brandSub: 'High-Density Capability House Compiler & Visual SVG Linter',
     themeFromSpec: 'Theme: From Spec',
     viewportDesktop: 'Desktop 1080px',
+    viewportPoster: 'Poster 1440px',
     viewportMobile: 'Mobile 375px',
     inputTabSpec: 'House Spec (YAML/JSON)',
     inputTabSvg: 'Standalone SVG Linter',
     downloadYaml: 'Download .yaml',
     resetBrokenSvg: 'Load Broken AI SVG',
-    specEditorNote: 'Enforces tension-carrying roof goal, 3–5 layers, 2–5 modules, rail omission & invariant.',
+    specEditorNote: 'Enforces roof tension, 3–5 layers (up to 8 in poster mode), sub-domain groups, flow links & invariants.',
     rawSvgNote: 'Paste any raw SVG (AI-generated or hand-drawn) to audit overflow, overlap, CSS typos & 375px legibility.',
     rawSvgRepairHint: 'Rescue structure & labels from this raw SVG into a 0-error editable House spec.',
     compareRepairHint: 'Turn the broken AI SVG on the left into a live, editable 0-error House YAML spec:',
@@ -100,22 +101,23 @@ const UI_COPY = {
       `375px Mobile Scale: ${scale}x · Min font: ${minFont}px (${eff}px effective)`,
     mobileRuler: (eff: number | null) => `Mobile Reflow 375px · 1.00x scale · Min effective font: ${eff}px`,
     desktopRuler: (w: number, h: number, eff: number | null) =>
-      `Desktop Poster ${w}×${h}px · (Shrinks to ${eff}px at 375px unless paired with Mobile Reflow)`,
+      `Desktop Canvas ${w}×${h}px · (Shrinks to ${eff}px at 375px unless paired with Mobile Reflow)`,
     parseErrPill: (n: number) => `Spec Parse Error (${n})`,
     parseErrRuler: 'Fix YAML/JSON errors to compile SVG',
   },
   zh: {
-    pageTitle: 'house-diagram — 目标驱动能力屋架构图编译器与独立 SVG 视觉校验器',
-    brandKicker: 'v1.3.0 · 零服务端',
-    brandSub: '目标驱动能力屋编译器与独立 SVG 视觉校验器',
+    pageTitle: 'house-diagram — 高密度能力屋架构图编译器与独立 SVG 视觉校验器',
+    brandKicker: 'v2.0.0 · 零服务端',
+    brandSub: '高密度能力屋架构图编译器与独立 SVG 视觉校验器',
     themeFromSpec: '主题：跟随规范',
     viewportDesktop: '桌面 1080px',
+    viewportPoster: '大图 1440px',
     viewportMobile: '移动端 375px',
     inputTabSpec: '能力屋规范 (YAML/JSON)',
     inputTabSvg: '独立 SVG 校验器',
     downloadYaml: '下载 .yaml',
     resetBrokenSvg: '载入缺陷 AI SVG',
-    specEditorNote: '强制校验含张力的屋顶目标、3–5 职责层、2–5 模块、空侧栏省略与底部不变量。',
+    specEditorNote: '校验含张力屋顶目标、3–5 层（大图最多 8 层）、子域分组、层间流向标注与底部支柱。',
     rawSvgNote: '粘贴任意原始 SVG（AI 生成或手绘）即可审计文字溢出、盒体碰撞、CSS 拼写与 375px 可读性。',
     rawSvgRepairHint: '从当前原始 SVG 中抢救结构与文案，一键生成 0 错误可编辑能力屋 YAML 规范。',
     compareRepairHint: '将左侧缺陷 AI SVG 一键转为可实时编辑的 0 错误能力屋 YAML 规范：',
@@ -608,10 +610,13 @@ function initApp(): void {
             : copy.parityDrift(parity.diagnostics.length);
         }
       } else {
-        const moduleTotal = compiledSpec.layers.reduce((sum, l) => sum + l.modules.length, 0);
+        const moduleTotal = compiledSpec.layers.reduce((sum, l) => sum + getLayerModules(l).length, 0);
         parityNote = copy.customStructurePill(compiledSpec.layers.length, moduleTotal);
       }
     }
+
+    el('viewport-desktop').textContent =
+      compiledSpec?.density === 'poster' ? copy.viewportPoster : copy.viewportDesktop;
 
     lastCompiledSvg = compiledSvg;
     lastMermaid = compiledMermaid;
@@ -671,10 +676,11 @@ function initApp(): void {
         ${parityNote ? `<span class="pill pill-neutral">${escapeHtml(parityNote)}</span>` : ''}
       `;
       const vb = compiledLint.metrics.viewBox;
+      const fallbackW = compiledSpec.density === 'poster' ? 1440 : 1080;
       rulerBar.textContent =
         state.viewport === 'mobile'
           ? copy.mobileRuler(compiledLint.metrics.minEffectiveMobilePx)
-          : copy.desktopRuler(vb?.width ?? 1080, vb?.height ?? 0, compiledLint.metrics.minEffectiveMobilePx);
+          : copy.desktopRuler(vb?.width ?? fallbackW, vb?.height ?? 0, compiledLint.metrics.minEffectiveMobilePx);
     } else {
       statusBar.innerHTML = `<span class="pill pill-error">${escapeHtml(copy.parseErrPill(semErrors))}</span>`;
       rulerBar.textContent = copy.parseErrRuler;

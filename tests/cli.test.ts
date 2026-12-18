@@ -101,3 +101,30 @@ test('CLI supports init, check, compare, mermaid, compile --responsive --lint, a
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test('CLI compiles v2.0.0 poster spec at 1440px desktop and 375px mobile with strict lint and compares bilingual pairs', () => {
+  const work = mkdtempSync(path.join(tmpdir(), 'house-diagram-poster-cli-'));
+  try {
+    const zhPoster = path.join(ROOT, 'examples/global-commerce-os.zh.house.yaml');
+    const enPoster = path.join(ROOT, 'examples/global-commerce-os.house.yaml');
+
+    const compareOut = execFileSync(process.execPath, [BIN, 'compare', zhPoster, enPoster, '--json'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    assert.equal(JSON.parse(compareOut).equal, true);
+
+    const svgOut = path.join(work, 'poster.svg');
+    const compileJson = execFileSync(
+      process.execPath,
+      [BIN, 'compile', enPoster, '-o', svgOut, '--responsive', '--lint', '--strict', '--json'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    const meta = JSON.parse(compileJson);
+    assert.equal(meta.ok, true);
+    assert.ok(readFileSync(svgOut, 'utf8').includes('viewBox="0 0 1440 '));
+    assert.ok(readFileSync(path.join(work, 'poster.mobile.svg'), 'utf8').includes('viewBox="0 0 375 '));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});

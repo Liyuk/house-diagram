@@ -7,6 +7,7 @@ import {
   BUILTIN_EXAMPLES,
   compileHouseToSvg,
   extractHouseSpecFromSvg,
+  getBuiltinExample,
   lintSvg,
   parseHouseSpec,
   validateHouseSemantics,
@@ -138,7 +139,7 @@ test('extractHouseSpecFromSvg clamps oversized >5-layer / >5-module SVGs and han
 });
 
 test('extractHouseSpecFromSvg round-trips a compiled House SVG cleanly preserving goal, rails, layers, and invariant', () => {
-  const commerce = parseHouseSpec(BUILTIN_EXAMPLES[0]!.yaml).spec!;
+  const commerce = parseHouseSpec(getBuiltinExample('multi-domain-commerce')!.yaml).spec!;
   const compiled = compileHouseToSvg(commerce, { mode: 'desktop' });
   const roundTripped = extractHouseSpecFromSvg(compiled.svg);
 

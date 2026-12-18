@@ -45,6 +45,8 @@ jobs:
             node bin/house-diagram.mjs compile "$spec" --mobile --lint --strict -o /tmp/ci-mobile.svg
             node bin/house-diagram.mjs compile "$spec" --lint --strict -o /tmp/ci-desktop.svg
           done
+          node bin/house-diagram.mjs compare examples/global-commerce-os.zh.house.yaml examples/global-commerce-os.house.yaml
+          node bin/house-diagram.mjs compare examples/production-ai-agent-platform.zh.house.yaml examples/production-ai-agent-platform.house.yaml
           node bin/house-diagram.mjs compare examples/multi-domain-commerce.zh.house.yaml examples/multi-domain-commerce.house.yaml
           node bin/house-diagram.mjs compare examples/ai-gateway.zh.house.yaml examples/ai-gateway.house.yaml
           node bin/house-diagram.mjs compare examples/comment-101.zh.house.yaml examples/comment-101.house.yaml

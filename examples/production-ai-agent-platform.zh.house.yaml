@@ -1,0 +1,209 @@
+id: production-ai-agent-platform
+kicker: 能力屋高密度大图 · 生产级智能体底座
+title: 生产级 AI 编程与研究智能体平台
+subtitle: 1440px 高密度架构全景：隔离规划编排、零信任沙盒工具与多源缓存粘性路由
+locale: zh-CN
+theme: blueprint-slate
+density: poster
+roof:
+  label: 系统设计目标
+  goal: 实现快速的多步自主任务执行，同时保持前缀缓存命中率、工具副作用沙盒隔离与 Token 成本可控
+  metrics:
+    - 首字延迟 < 350ms P95
+    - 零信任工具沙盒
+    - Prefix Cache 粘性路由
+    - 100% 轨迹可回放
+leftRail:
+  id: agent-surfaces
+  title: 接入触点与触发源
+  subtitle: 交互终端与后台批处理
+  sections:
+    - title: 实时交互端
+      items:
+        - IDE 扩展与终端 CLI
+        - Web 工作台 SSE 流
+        - 多模态语音与截图输入
+    - title: 自动化调度器
+      items:
+        - GitHub PR 自动审阅器
+        - 定时 Cron 触发任务
+        - 离线评测集回归 runner
+layers:
+  - id: session-ingress
+    title: 会话网关与流式接入层
+    subtitle: 管理长连接 SSE 帧流、取消信号以及单会话独立工作区挂载锁
+    badge: 流式 · SSE
+    flowLabel: 带权限作用域的回合上下文与工作区句柄
+    modules:
+      - id: sse-hub
+        title: SSE 流式帧分发枢纽
+        badge: LIVE
+        tone: info
+        items: [增量 token 推送, 断线游标续传, 取消信号]
+        pills: [SSE, Abort]
+        meta: 零缓冲实时刷新延迟
+      - id: auth-quota
+        title: 身份鉴权与额度预检
+        items: [团队席位声明, 按量余额校验, 并发流控]
+        pills: [OAuth, 额度]
+        meta: 发往模型前强制预检预算
+      - id: ws-mount
+        title: 工作区隔离挂载锁
+        items: [仓库目录 ACL, 独立分支挂载, 临时沙盒盘]
+        pills: [Linux NS]
+        meta: 物理阻断跨会话读盘越权
+  - id: agent-runtime
+    title: 规划编排与上下文工程层
+    subtitle: 管理规划/执行模式切换、确定性上下文压缩与防幻觉证据召回
+    badge: 运行时
+    flowLabel: 已校验工具调用意图 + 压缩后前缀上下文
+    groups:
+      - id: state-planning
+        title: 状态与回合规划
+        badge: LOOP
+        modules:
+          - id: turn-planner
+            title: 规划/执行双态状态机
+            badge: CORE
+            tone: accent
+            items: [规划移交闸门, 同错 2 次回退, 检查清单]
+            pills: [DAG, JSON]
+            meta: 连续失败 2 次自动重规划
+          - id: compactor
+            title: 确定性上下文压缩器
+            items: [锚定用户原始诉求, 历史摘要, 产物路径]
+            pills: [无损引用]
+            meta: 保护前缀 Cache 不失效
+      - id: grounding-rag
+        title: 证据检索与校验
+        badge: 索引
+        modules:
+          - id: hybrid-rag
+            title: 词法+向量混合召回
+            tone: info
+            items: [BM25 双字词召回, 向量精排, 拒答门槛]
+            pills: [Vectorize]
+            meta: 命中不足主动拒答防编造
+          - id: citation-check
+            title: 事实锚点检验器
+            items: [文件行号校验, 符号存在性检查, 真值门禁]
+            pills: [实测引用]
+            meta: 禁止输出未读取过的文件路径
+  - id: tool-sandbox
+    title: 工具执行与策略沙盒层
+    subtitle: 把文件修改、终端命令、浏览器交互与外部凭据全部隔离在代理与白名单后面
+    badge: 零信任
+    flowLabel: 模型推理路由请求 + Cache 亲和键
+    groups:
+      - id: sandbox-exec
+        title: 隔离执行环境
+        badge: 沙盒
+        modules:
+          - id: fs-shell
+            title: 受限文件与终端沙盒
+            items: [补丁差分修改, 进程超时控制, 守护进程管理]
+            pills: [Linux VM]
+            meta: 无未授权 root 提权路径
+          - id: browser-sandbox
+            title: 无头浏览器执行沙盒
+            tone: warn
+            items: [独立域隔离, Host 事实断言, 验证码暂停]
+            pills: [Playwright]
+            meta: 遇登录墙或风控立即上报停机
+      - id: approval-gates
+        title: 凭据代理与人类闸门
+        badge: 守门
+        modules:
+          - id: secret-proxy
+            title: 出口令牌替换网关
+            tone: ok
+            items: [环境变量占位符, 按白名单域名换签, 禁打日志]
+            pills: [GitHub, Drive]
+            meta: 真实密钥永不进入提示词
+          - id: human-gate
+            title: 不可逆动作人类确认门
+            tone: warn
+            items: [草稿公开发布, 高危删除, 生产分支直推]
+            pills: [显式确认]
+            meta: 高风险状态流转必须人类拍板
+  - id: model-gateway
+    title: 模型网关与配额路由层
+    subtitle: 纯策略路由层，在不破坏长对话 Prompt Cache 粘性的前提下压低峰值成本
+    badge: 路由层
+    flowLabel: 用量收据 + 全链路遥测 Span
+    modules:
+      - id: task-router
+        title: 任务画像路由匹配器
+        badge: 策略
+        tone: accent
+        items: [轻量探索与重推理分级, 深度提示, 首匹配]
+        pills: [Flash, Pro]
+        meta: 100% 确定性规则路由表
+      - id: cache-sticky
+        title: Prefix Cache 粘性调度
+        items: [会话粘性绑定, 高价峰谷避险, 热前缀保留]
+        pills: [前缀哈希]
+        meta: 缓存 Token 命中率提升 68%
+      - id: forward-fallback
+        title: 单向升级与故障横移
+        items: [429 冷却跳过, 报错仅向上升级, 防震荡]
+        pills: [熔断保护]
+        meta: 严禁降级死循环震荡
+      - id: daily-cap
+        title: 单轮与日预算硬封顶
+        items: [单回合 Token 上限, 每日消费护栏, 路由收据]
+        pills: [预算熔断]
+        meta: 死循环跑飞即时硬切断
+  - id: eval-serving
+    title: 评测回归、观测与推理服务层
+    subtitle: 离线黄金测试门禁与前缀感知的高吞吐 GPU 推理池
+    badge: 推理底座
+    modules:
+      - id: golden-eval
+        title: 离线黄金轨迹评测
+        items: [步骤断言校验, 退化对比, 首字延迟回归]
+        pills: [CI 门禁]
+        meta: 质量回退直接阻断发版
+      - id: trace-store
+        title: 全量轨迹日志存储
+        items: [精简 JSONL, 工具耗时分布, 完整会话回放]
+        pills: [OTel, JSONL]
+        meta: 每一轮支持精确单步复现
+      - id: gpu-pool
+        title: 量化与前缀调度池
+        items: [KV Cache 亲和批处理, 投机解码, 弹性扩缩]
+        pills: [FP8, vLLM]
+        meta: 生成速度稳定 <= 35ms/token
+      - id: kms-vault
+        title: 分租户 KMS 密钥库
+        tone: ok
+        items: [Webhook 验签, 租户独立密钥, 自动轮转]
+        pills: [HSM, TLS]
+        meta: 零跨租户敏感状态残留
+rightRail:
+  id: safety-gates
+  title: 安全与评测硬边界
+  subtitle: 每轮对话强制执行
+  sections:
+    - title: 发版前离线回归红线
+      items:
+        - 工具轨迹准确率 >= 96%
+        - 知识库拒答误报率 <= 1%
+        - 前缀缓存保留率 >= 80%
+    - title: 生产运行时硬约束
+      items:
+        - 密钥仅在代理出口边界替换
+        - 浏览器断言须核对 Host 事实
+        - 破坏性写操作需用户授权确认
+bottomBar:
+  label: 架构边界与可靠性四大支柱
+  invariant: 规划决策、沙盒执行与模型路由三层严格解耦：真实密钥永不进入提示词上下文，粘性路由防止会话中途掉缓存，一切外部不可逆操作必须经过显式人类确认。
+  pillars:
+    - title: 1. 零密钥明文暴露
+      detail: 智能体进程仅见占位令牌，在代理出口域名白名单内完成实名替换。
+    - title: 2. 缓存优先连续性
+      detail: 上下文压缩与模型粘性调度共同护住 Prefix Cache，而非频繁重建上下文。
+    - title: 3. 实测证据闭环
+      detail: 所有汇报结论严格基于读取过的文件、执行退出码与 Host 观测事实。
+    - title: 4. 人类审计检查点
+      detail: 博文公开发布、代码合入与订阅通知都在明确人类确认点处暂停把关。

@@ -1,0 +1,220 @@
+id: global-commerce-os
+kicker: 能力屋高密度大图 · 企业级平台架构
+title: 全球多域商业交易操作系统
+subtitle: 1440px 高密度架构全景：把区域体验差异隔离在控制面，守住四域账本与资金边界
+locale: zh-CN
+theme: editorial-paper
+density: poster
+roof:
+  label: 系统设计目标
+  goal: 快速支撑多国家与全渠道商业实验，同时保持四域契约隔离、资金核算零差错与可用性边界可控
+  metrics:
+    - 12 国家 · 4 结算币种
+    - 99.99% 结账可用性
+    - 四域只读契约隔离
+    - $0.00 账本试算差额
+leftRail:
+  id: ingress-channels
+  title: 入口流量与触发源
+  subtitle: 同步终端与异步回调
+  sections:
+    - title: 同步商业触点
+      items:
+        - Web 与移动端商城
+        - 合作方开放结账 API
+        - 线下门店 POS 收银端
+    - title: 异步事件触发
+      items:
+        - 订阅周期自动续费
+        - 支付渠道 Webhook 回调
+        - 仓储 WMS 履约回执
+layers:
+  - id: ingress-edge
+    title: 体验编排与边缘接入层
+    subtitle: 在请求进入核心域之前完成渠道适配、边缘缓存与租户身份水合
+    badge: EDGE · CDN
+    flowLabel: 标准化结账意图 + 区域租户上下文
+    modules:
+      - id: storefront-bff
+        title: 商城边缘聚合 (BFF)
+        badge: SSR
+        tone: info
+        items: [区块槽位编排, 多语言文案, 边缘渲染缓存]
+        pills: [Cloudflare, Edge]
+        meta: P99 < 45ms · Edge KV
+      - id: gateway-auth
+        title: 统一网关与零信任鉴权
+        badge: ZERO-TRUST
+        items: [JWT 校验, 租户隔离标签, 令牌桶限流]
+        pills: [OAuth2, mTLS]
+        meta: WAF + 单 IP 突发限流
+      - id: pos-sync-edge
+        title: 门店 POS 离线适配器
+        badge: 断网可用
+        items: [本地幂等队列, 小票同步, 条码检索]
+        pills: [gRPC, SQLite]
+        meta: 容忍门店局域网抖动
+  - id: control-plane
+    title: 策略、定价与风控控制面
+    subtitle: 声明式规则在此求值与拦截，绝不直接写入下游资金或订单账本
+    badge: 控制面
+    flowLabel: 不可变定价快照 + 实时风控判决凭证
+    groups:
+      - id: commercial-policy
+        title: 商业策略引擎
+        badge: 配置域
+        modules:
+          - id: pricing-tax
+            title: 定价与区域税费策略
+            items: [区域价格覆写, VAT 税率舍入, 锁汇币种]
+            pills: [Decimal, ISO-4217]
+            meta: 按市场绑定策略版本号
+          - id: promo-guard
+            title: 促销准入与叠加门禁
+            items: [叠券矩阵校验, 补贴封顶线, 人群标签]
+            pills: [CEL, Dry-Run]
+            meta: 阻断双重补贴毛利出血
+      - id: trust-risk
+        title: 风控与合规防线
+        badge: 风控
+        modules:
+          - id: risk-scoring
+            title: 实时反欺诈评分器
+            badge: 守门员
+            tone: warn
+            items: [频次阈值, 设备指纹图谱, 3DS 强校验]
+            pills: [Rules, ML]
+            meta: 超 250ms 预算降级保护
+          - id: geo-compliance
+            title: 区域合规与隐私脱敏
+            items: [电子发票格式, 制裁名单核查, 授权存证]
+            pills: [GDPR, PCI]
+            meta: PII 严禁进入分析总线
+  - id: execution-core
+    title: 四域核心交易执行层
+    subtitle: 交易、资金与营销分佣严格分域，所有跨域协作通过不可变契约传递
+    badge: 严格分域
+    flowLabel: 事务发件箱事件 + 全局幂等键
+    groups:
+      - id: trade-domain
+        title: 交易领域 (Trade)
+        badge: 订单域
+        modules:
+          - id: catalog-inv
+            title: 商品目录与库存预占
+            items: [SKU 可售性, 15 分钟锁库, 仓网拆单]
+            pills: [CQRS, Redis]
+            meta: TTL 自动释放超时锁单
+          - id: order-engine
+            title: 订单权威状态机
+            badge: CORE
+            tone: accent
+            items: [单向状态流转, 多包裹履约, 逆向退款 DAG]
+            pills: [Postgres, 乐观锁]
+            meta: 订单主实体唯一写入权
+      - id: funds-domain
+        title: 资金领域 (Funds)
+        badge: 账本域
+        modules:
+          - id: psp-orchestrator
+            title: 多渠道支付路由
+            tone: ok
+            items: [Stripe/Adyen 切换, 预授权请款, 重试]
+            pills: [ISO-8583, TLS]
+            meta: 通道报错 > 2% 自动切流
+          - id: double-entry-ledger
+            title: 复式财务总账内核
+            badge: $0.00
+            tone: accent
+            items: [借贷平衡分录, 结算锁定, 退款比例追回]
+            pills: [只追加, 审计]
+            meta: 借方总额 == 贷方总额
+      - id: growth-domain
+        title: 营销与分佣领域
+        badge: 权益域
+        modules:
+          - id: entitlement-wallet
+            title: 赠金与券核销账本
+            items: [赠金发放, FIFO 核销, 部分退款回收]
+            pills: [FIFO, 幂等]
+            meta: 四账本隔离预算与负债
+          - id: commission-settle
+            title: 分佣计提与出款闸门
+            items: [T+14 观察窗, 拒付扣回, 税务报表归档]
+            pills: [T+14, ACH]
+            meta: 拦截未结清先行打款
+  - id: fact-fabric
+    title: 领域权威事实与异步事件总线
+    subtitle: 只追加账本存储与基于事务发件箱的至少一次可靠投递
+    badge: 事实层
+    flowLabel: 全链路观测 Trace + 日终对账心跳
+    modules:
+      - id: sku-master
+        title: 商品主数据中心
+        items: [标准 SKU 编码, 规格版本, 生命周期状态]
+        pills: [Schema-v4]
+        meta: 下游系统严格只读
+      - id: stock-journal
+        title: 库存流水日记账
+        items: [追加式出入库, 货位调拨, 循环盘点差额]
+        pills: [分片, WAL]
+        meta: 每 5 分钟自动抽样核对
+      - id: order-events
+        title: 不可变订单事件库
+        tone: info
+        items: [全量流转快照, Schema 演进校验, 历史回放]
+        pills: [Proto, Kafka]
+        meta: S3 冷存归档保留 7 年
+      - id: outbox-relay
+        title: 事务发件箱中继器
+        items: [CDC 日志捕获, 死信队列, 指数退避重试]
+        pills: [Debezium, DLQ]
+        meta: 彻底消除双写不一致
+  - id: runtime-sre
+    title: 云原生运行时与 SRE 底座
+    subtitle: 多区域计算调度、密钥隔离以及阻断异常变更的日终对账机器人
+    badge: 基础设施
+    modules:
+      - id: tenant-iso
+        title: 租户隔离与密钥托管
+        items: [按国家拆分 KMS 密钥, VPC 隔离, 零信任 ACL]
+        pills: [KMS, SPIFFE]
+        meta: 严禁跨国混用主密钥
+      - id: multi-region
+        title: 多活容器运行时
+        items: [跨区双活节点, 探针熔断, 蓝绿无损发布]
+        pills: [K8s, Envoy]
+        meta: RPO < 5s · RTO < 60s
+      - id: slo-recon
+        title: 日终自动对账守夜人
+        tone: ok
+        items: [支付通道对账, 僵死锁库清理, 值班告警]
+        pills: [OTel, Prom]
+        meta: 账差 > $0 自动锁定发布
+rightRail:
+  id: platform-governance
+  title: 治理与硬约束
+  subtitle: 合并前与运行时双重守门
+  sections:
+    - title: PR 合并前静态门禁
+      items:
+        - 契约与 Schema 兼容检验
+        - 跨领域直写规则静态拦截
+        - 促销毛利下限沙盒试算
+    - title: 生产运行时不变量
+      items:
+        - 市场配置上下文硬隔离
+        - 通道异常 > 2% 自动熔断
+        - 已结清账期永久只读锁定
+bottomBar:
+  label: 架构边界与可靠性四大支柱
+  invariant: 各国市场可以在控制面定制展示逻辑与促销策略，但绝不允许分叉订单状态机、越权直写他域账本或在订单结清前提前出款分佣。
+  pillars:
+    - title: 1. 领域唯一写入权
+      detail: 订单状态只由交易域写入；资金余额变动只能由总账凭证驱动。
+    - title: 2. 整数分复式平衡
+      detail: 每笔赠金发放、核销与部分退款追回均满足借贷 $0.00 差额。
+    - title: 3. 事务发件箱投递
+      detail: 领域状态落库与事件写入共享本地 ACID 事务，杜绝双写漂移。
+    - title: 4. 爆炸半径静态封顶
+      detail: 配置变更在 CI 阶段提前拦截跨市场污染与负毛利叠券组合。

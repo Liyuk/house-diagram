@@ -1,0 +1,209 @@
+id: production-ai-agent-platform
+kicker: CAPABILITY HOUSE · PRODUCTION AGENTIC SYSTEMS
+title: Production AI Coding & Research Agent Platform
+subtitle: High-density 1440px architecture isolating context planning, sandboxed tools, and multi-provider model routing
+locale: en
+theme: blueprint-slate
+density: poster
+roof:
+  label: SYSTEM DESIGN GOAL
+  goal: Deliver fast autonomous multi-step execution while keeping prompt cache hot, tool side effects sandboxed, and spend bounded
+  metrics:
+    - TTFT < 350ms P95
+    - Zero-Trust Tool Sandbox
+    - Prompt-Cache Sticky Routing
+    - 100% Trace Replay
+leftRail:
+  id: agent-surfaces
+  title: Ingress & Triggers
+  subtitle: Interactive & headless runs
+  sections:
+    - title: INTERACTIVE CLIENTS
+      items:
+        - IDE Extension & CLI
+        - Web Workspace SSE
+        - Multimodal Voice Input
+    - title: AUTOMATED WORKERS
+      items:
+        - GitHub PR Review Bot
+        - Scheduled Cron Triggers
+        - Eval Harness Runner
+layers:
+  - id: session-ingress
+    title: Session Gateway & Streaming Ingress
+    subtitle: Manages long-lived SSE streams, cancellation tokens, and workspace isolation
+    badge: STREAM · SSE
+    flowLabel: Scoped turn context + workspace handle
+    modules:
+      - id: sse-hub
+        title: SSE & Turn Streamer
+        badge: LIVE
+        tone: info
+        items: [token delta framing, reconnect cursor, abort signal]
+        pills: [SSE, Abort]
+        meta: 0 buffered flush latency
+      - id: auth-quota
+        title: Identity & Plan Gate
+        items: [Org seat claims, PAYG credit check, rate bursts]
+        pills: [OAuth, Credits]
+        meta: Hard pre-flight budget check
+      - id: ws-mount
+        title: Workspace Mount Locker
+        items: [repo path ACL, git branch isolate, scratch temp]
+        pills: [Linux NS]
+        meta: Blocks cross-session reads
+  - id: agent-runtime
+    title: Planning, Memory & Context Engineering
+    subtitle: Controls context window budgets, compaction boundaries, and cited evidence retrieval
+    badge: RUNTIME
+    flowLabel: Approved tool intent + compacted context
+    groups:
+      - id: state-planning
+        title: State & Turn Planning
+        badge: LOOP
+        modules:
+          - id: turn-planner
+            title: Plan/Execute State Machine
+            badge: CORE
+            tone: accent
+            items: [plan mode handoff, retry bound 2x, step checklist]
+            pills: [DAG, JSON]
+            meta: Max 2 retries before re-plan
+          - id: compactor
+            title: Deterministic Compactor
+            items: [pinned request summary, tool trim, artifact links]
+            pills: [Lossless-Ref]
+            meta: Preserves prefix cache hits
+      - id: grounding-rag
+        title: Grounding & Retrieval
+        badge: INDEX
+        modules:
+          - id: hybrid-rag
+            title: Hybrid Lexical + Vector
+            tone: info
+            items: [BM25 + embeddings, abstention threshold, top-K]
+            pills: [Vectorize]
+            meta: Aborts off-topic hallucinations
+          - id: citation-check
+            title: Evidence Verifier
+            items: [span binding, file line links, truth guard]
+            pills: [Verified-Ref]
+            meta: Zero fabricated file paths
+  - id: tool-sandbox
+    title: Tool Execution & Policy Sandbox
+    subtitle: Isolates shell, file, browser, and external plugins behind allowlists and human gates
+    badge: ZERO-TRUST
+    flowLabel: Model inference request + cache affinity key
+    groups:
+      - id: sandbox-exec
+        title: Sandboxed Runtimes
+        badge: ISOLATED
+        modules:
+          - id: fs-shell
+            title: Workspace FS & Shell
+            items: [patch edits, process timeouts, daemon kill]
+            pills: [Linux VM]
+            meta: No unapproved root escalation
+          - id: browser-sandbox
+            title: Ephemeral Browser Agent
+            tone: warn
+            items: [isolated origin, DOM bbox facts, auth block]
+            pills: [Playwright]
+            meta: Halts cleanly at login/CAPTCHA
+      - id: approval-gates
+        title: Policy & Plugin Proxies
+        badge: GUARD
+        modules:
+          - id: secret-proxy
+            title: Token-Swap Proxy
+            tone: ok
+            items: [placeholder env vars, per-host swap, zero logs]
+            pills: [GitHub, GDrive]
+            meta: Raw keys never enter prompt
+          - id: human-gate
+            title: Human Confirmation Gate
+            tone: warn
+            items: [publish switches, destructive rm, prod push]
+            pills: [Explicit-Ack]
+            meta: Blocks irreversible actions
+  - id: model-gateway
+    title: Model Gateway & Quota Router
+    subtitle: Pure policy routing preserving prompt-cache locality while capping spend
+    badge: ROUTING
+    flowLabel: Usage receipt + distributed telemetry spans
+    modules:
+      - id: task-router
+        title: Task Profile Matcher
+        badge: POLICY
+        tone: accent
+        items: [cheap explore vs hard fix, depth hint, first-match]
+        pills: [Flash, Pro]
+        meta: 100% deterministic ruleset
+      - id: cache-sticky
+        title: Prompt-Cache Affinity
+        items: [session pinning, peak window dodge, warm prefix]
+        pills: [Prefix-Hash]
+        meta: +68% cached token ratio
+      - id: forward-fallback
+        title: Forward-Only Fallback
+        items: [429 cooldown skip, error escalation, zero loop]
+        pills: [Circuit-Break]
+        meta: Escalates upward only
+      - id: daily-cap
+        title: Spend & Token Ceiling
+        items: [per-turn limit, daily org quota, audit receipt]
+        pills: [USD-Cap]
+        meta: Hard stop on runaway loops
+  - id: eval-serving
+    title: Evaluation, Telemetry & Inference Serving
+    subtitle: Continuous regression gates and high-throughput GPU runtime backends
+    badge: SERVING
+    modules:
+      - id: golden-eval
+        title: Offline Golden Eval
+        items: [trajectory assertions, regression diff, latency]
+        pills: [CI-Gate]
+        meta: Blocks degraded prompts
+      - id: trace-store
+        title: Transcript & Trace Log
+        items: [compact jsonl, tool timing, replay bundle]
+        pills: [OTel, JSONL]
+        meta: Full step reproducibility
+      - id: gpu-pool
+        title: Quantized Serving Pool
+        items: [prefix-aware batching, speculative decode, autoscaling]
+        pills: [FP8, vLLM]
+        meta: SLA <= 35ms/token output
+      - id: kms-vault
+        title: Scoped Secret Vault
+        tone: ok
+        items: [HMAC webhook verify, tenant KMS, audit rotate]
+        pills: [HSM, TLS]
+        meta: Zero cross-tenant state
+rightRail:
+  id: safety-gates
+  title: Safety & Eval Bounds
+  subtitle: Enforced every turn
+  sections:
+    - title: PRE-RELEASE BENCHMARKS
+      items:
+        - Trajectory accuracy >= 96%
+        - Abstention false hit <= 1%
+        - Prefix cache retention >= 80%
+    - title: RUNTIME INVARIANTS
+      items:
+        - Credentials swapped at host edge
+        - Host facts verify UI claims
+        - Destructive ops need user ack
+bottomBar:
+  label: ARCHITECTURAL INVARIANTS & RELIABILITY PILLARS
+  invariant: "Planning, tool execution, and model routing stay cleanly decoupled: raw credentials never enter model prompts, cache-sticky routing avoids mid-session thrashing, and irreversible external side effects pause for explicit human approval."
+  pillars:
+    - title: 1. Zero Credential Exposure
+      detail: Agents see stand-in env tokens swapped strictly at outbound allowlisted proxies.
+    - title: 2. Cache-First Continuity
+      detail: Compaction and model pinning preserve prompt prefixes instead of invalidating cache.
+    - title: 3. Grounded Tool Evidence
+      detail: Final reports cite only directly observed file paths, exit codes, and host facts.
+    - title: 4. Explicit Human Checkpoints
+      detail: Publishing, pushing, and subscriber emails stop at auditable human gates.

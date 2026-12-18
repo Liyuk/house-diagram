@@ -2,6 +2,17 @@
 
 All notable changes to `house-diagram` are documented in this file.
 
+## [2.0.0] - 2026-12-17
+
+### Added
+- **High-Density `1440px` Architecture Poster mode (`density: poster`):** Expanded DSL bounds to `3–8` layers and `2–8` modules per layer (`standard` retains `3–5` layers × `2–5` modules on `1080px`), while keeping `v1.x` specs 100% backwards-compatible.
+- **Richer semantic blocks (`src/dsl/`, `src/compiler/`):** Added `roof.metrics` KPI strip, sectioned side rails (`rail.sections`), layer `badge` / `columns` / inter-layer `flowLabel` with split-stem non-colliding `flowConnectors`, sub-domain `layer.groups` (`1–4` cohesive modules/group), module semantic `tone` (`default | accent | info | warn | ok`), `pills`, bottom-pinned `meta` telemetry strip, and `bottomBar.pillars`, plus nested `subgraph G_<id>` + labeled edges in Mermaid output.
+- **Two flagship `1440px` bilingual poster examples (`examples/global-commerce-os.*`, `examples/production-ai-agent-platform.*`):** Registered at the top of `BUILTIN_EXAMPLES` (now `7` bilingual pairs / `28` Chromium-verified SVGs) showcasing 5-layer, 19–20 module enterprise architectures across all 5 themes with 100% EN/ZH structural parity (`PARITY_DENSITY_MISMATCH`, `PARITY_GROUP_COUNT`, `PARITY_GROUP_ID`, `PARITY_PILL_COUNT`).
+- **Poster-aware Playground, CLI & Linter (`docs/index.html`, `src/playground/app.ts`, `src/linter/engine.ts`):** Dynamic `Poster 1440px` / `高密海报 1440px` desktop toggle when inspecting poster specs, updated `SPEC_SVG_DRIFT` checks across `groups` and sub-domain labels, and expanded test coverage to `29` passing `node --test` cases plus `28` SVGs across Chromium, WebKit, and Firefox in `npm run verify:bbox`.
+
+### Fixed
+- **Mono shorthand width measurement (`src/compiler/text-metrics.ts`):** Matched `isMonospaceFont` against shorthand `'mono'` identifiers so compact monospace tags and `meta` badges align accurately with SVG DOM bounding boxes.
+
 ## [1.3.0] - 2026-12-17
 
 ### Fixed

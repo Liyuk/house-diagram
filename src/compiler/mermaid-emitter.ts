@@ -1,4 +1,4 @@
-import type { HouseSpec } from '../dsl/types.ts';
+import type { HouseSpec, ModuleSpec } from '../dsl/types.ts';
 
 function sanitizeMermaidId(raw: string, fallback: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^_+|_+$/g, '');
@@ -13,10 +13,16 @@ function escapeMermaidLabel(text: string): string {
     .replace(/>/g, '&gt;');
 }
 
+function formatModuleNode(mod: ModuleSpec, fallbackId: string, indent: string): string {
+  const mId = `M_${sanitizeMermaidId(mod.id, fallbackId)}`;
+  const itemSummary = mod.items.length > 0 ? `<br/>${escapeMermaidLabel(mod.items.join(' · '))}` : '';
+  const pillSummary = mod.pills && mod.pills.length > 0 ? `<br/>[${escapeMermaidLabel(mod.pills.join(', '))}]` : '';
+  return `${indent}${mId}["<b>${escapeMermaidLabel(mod.title)}</b>${itemSummary}${pillSummary}"]`;
+}
+
 /**
  * Emit a canonical Mermaid `flowchart TB` semantic representation of a HouseSpec.
- * Keeps layers, modules, second-level classifications, optional rails, roof goal,
- * and bottom invariant diffable in Markdown and Git.
+ * Supports v2 sub-domain groups, sectioned side rails, and inter-layer flow labels.
  */
 export function compileHouseToMermaid(spec: HouseSpec): string {
   const lines: string[] = [];
@@ -29,8 +35,16 @@ export function compileHouseToMermaid(spec: HouseSpec): string {
   if (spec.leftRail) {
     lines.push(`  subgraph LEFT_RAIL["${escapeMermaidLabel(spec.leftRail.title)}"]`);
     lines.push('    direction TB');
-    spec.leftRail.items.forEach((item, idx) => {
-      lines.push(`    LR_${idx + 1}["${escapeMermaidLabel(item)}"]`);
+    let lrIdx = 0;
+    spec.leftRail.items.forEach((item) => {
+      lrIdx += 1;
+      lines.push(`    LR_${lrIdx}["${escapeMermaidLabel(item)}"]`);
+    });
+    spec.leftRail.sections?.forEach((sec) => {
+      sec.items.forEach((item) => {
+        lrIdx += 1;
+        lines.push(`    LR_${lrIdx}["<b>${escapeMermaidLabel(sec.title)}:</b> ${escapeMermaidLabel(item)}"]`);
+      });
     });
     lines.push('  end');
   }
@@ -44,24 +58,44 @@ export function compileHouseToMermaid(spec: HouseSpec): string {
     layerIds.push(lId);
     lines.push(`    subgraph ${lId}["${String(layerIdx + 1).padStart(2, '0')} · ${escapeMermaidLabel(layer.title)}"]`);
     lines.push('      direction LR');
+    layer.groups?.forEach((group, groupIdx) => {
+      const gId = `G_${sanitizeMermaidId(group.id, `${layerIdx + 1}_${groupIdx + 1}`)}`;
+      lines.push(`      subgraph ${gId}["${escapeXmlOrLabel(group.title)}"]`);
+      lines.push('        direction LR');
+      group.modules.forEach((mod, modIdx) => {
+        lines.push(formatModuleNode(mod, `${layerIdx + 1}_${groupIdx + 1}_${modIdx + 1}`, '        '));
+      });
+      lines.push('      end');
+    });
     layer.modules.forEach((mod, modIdx) => {
-      const mId = `M_${sanitizeMermaidId(mod.id, `${layerIdx + 1}_${modIdx + 1}`)}`;
-      const itemSummary = mod.items.length > 0 ? `<br/>${escapeMermaidLabel(mod.items.join(' · '))}` : '';
-      lines.push(`      ${mId}["<b>${escapeMermaidLabel(mod.title)}</b>${itemSummary}"]`);
+      lines.push(formatModuleNode(mod, `${layerIdx + 1}_${modIdx + 1}`, '      '));
     });
     lines.push('    end');
   });
 
   for (let i = 0; i < layerIds.length - 1; i += 1) {
-    lines.push(`    ${layerIds[i]} --> ${layerIds[i + 1]}`);
+    const fl = spec.layers[i]!.flowLabel;
+    if (fl) {
+      lines.push(`    ${layerIds[i]} -->|"${escapeMermaidLabel(fl)}"| ${layerIds[i + 1]}`);
+    } else {
+      lines.push(`    ${layerIds[i]} --> ${layerIds[i + 1]}`);
+    }
   }
   lines.push('  end');
 
   if (spec.rightRail) {
     lines.push(`  subgraph RIGHT_RAIL["${escapeMermaidLabel(spec.rightRail.title)}"]`);
     lines.push('    direction TB');
-    spec.rightRail.items.forEach((item, idx) => {
-      lines.push(`    RR_${idx + 1}["${escapeMermaidLabel(item)}"]`);
+    let rrIdx = 0;
+    spec.rightRail.items.forEach((item) => {
+      rrIdx += 1;
+      lines.push(`    RR_${rrIdx}["${escapeMermaidLabel(item)}"]`);
+    });
+    spec.rightRail.sections?.forEach((sec) => {
+      sec.items.forEach((item) => {
+        rrIdx += 1;
+        lines.push(`    RR_${rrIdx}["<b>${escapeMermaidLabel(sec.title)}:</b> ${escapeMermaidLabel(item)}"]`);
+      });
     });
     lines.push('  end');
   }
@@ -80,4 +114,8 @@ export function compileHouseToMermaid(spec: HouseSpec): string {
   lines.push('  BODY --> INVARIANT');
 
   return lines.join('\n') + '\n';
+}
+
+function escapeXmlOrLabel(text: string): string {
+  return escapeMermaidLabel(text);
 }

@@ -1,0 +1,220 @@
+id: global-commerce-os
+kicker: CAPABILITY HOUSE · HIGH-DENSITY ENTERPRISE ARCHITECTURE
+title: Global Multi-Domain Commerce Operating System
+subtitle: End-to-end 1440px poster separating localized storefront rules from isolated core ledgers
+locale: en
+theme: editorial-paper
+density: poster
+roof:
+  label: SYSTEM DESIGN GOAL
+  goal: Scale multi-country and omnichannel commerce experiments rapidly while keeping ledger state, funds safety, and SLO boundaries isolated
+  metrics:
+    - 12 Countries · 4 Currencies
+    - 99.99% Checkout SLA
+    - 4-Domain Contract Isolation
+    - $0.00 Ledger Variance
+leftRail:
+  id: ingress-channels
+  title: Traffic & Triggers
+  subtitle: External callers & batch entry
+  sections:
+    - title: SYNC STOREFRONTS
+      items:
+        - Web & Mobile Storefront
+        - Partner Checkout API
+        - Store POS Terminals
+    - title: ASYNC TRIGGERS
+      items:
+        - Subscription Renewal Cron
+        - PSP Webhook Callbacks
+        - Warehouse WMS Feeds
+layers:
+  - id: ingress-edge
+    title: Experience & Ingress Edge
+    subtitle: Channel adaptation, edge routing, and identity hydration before hitting core services
+    badge: EDGE · CDN
+    flowLabel: Normalized checkout intent + tenant locale context
+    modules:
+      - id: storefront-bff
+        title: Storefront BFF
+        badge: SSR
+        tone: info
+        items: [slot composition, localized strings, hydration cache]
+        pills: [Cloudflare, Edge]
+        meta: P99 < 45ms · Edge KV
+      - id: gateway-auth
+        title: API Gateway & Auth
+        badge: ZERO-TRUST
+        items: [JWT verify, tenant scoping, rate limiting]
+        pills: [OAuth2, mTLS]
+        meta: WAF + per-IP token bucket
+      - id: pos-sync-edge
+        title: Retail POS Adapter
+        badge: OFFLINE-OK
+        items: [idempotent queue, receipt sync, barcode lookup]
+        pills: [gRPC, SQLite]
+        meta: Store LAN partition tolerant
+  - id: control-plane
+    title: Policy, Risk & Governance Control Plane
+    subtitle: Declarative configuration rules evaluated without mutating downstream ledgers
+    badge: POLICY PLANE
+    flowLabel: Immutable pricing snapshot + risk verdict token
+    groups:
+      - id: commercial-policy
+        title: Commercial Policy Engine
+        badge: CONFIG
+        modules:
+          - id: pricing-tax
+            title: Pricing & Tax Policy
+            items: [market overrides, VAT rounding, currency locked]
+            pills: [Decimal, ISO-4217]
+            meta: Versioned per market SHA
+          - id: promo-guard
+            title: Promo Eligibility
+            items: [stacking matrix, burn caps, audience tags]
+            pills: [CEL, Dry-Run]
+            meta: Blocks double discount bleed
+      - id: trust-risk
+        title: Fraud & Compliance Shield
+        badge: RISK
+        modules:
+          - id: risk-scoring
+            title: Real-Time Risk Scorer
+            badge: GUARD
+            tone: warn
+            items: [velocity limits, device graph, step-up 3DS]
+            pills: [Rules, ML]
+            meta: Fails closed > 250ms budget
+          - id: geo-compliance
+            title: Regional Compliance
+            items: [tax invoice format, sanctions check, consent log]
+            pills: [GDPR, PCI]
+            meta: Zero PII in analytics bus
+  - id: execution-core
+    title: Four-Domain Core Execution Plane
+    subtitle: Strictly separated Trade, Funds, and Growth services linked via immutable contracts
+    badge: ISOLATED CORE
+    flowLabel: Transactional outbox events + idempotency key
+    groups:
+      - id: trade-domain
+        title: Trade Domain
+        badge: ORDER
+        modules:
+          - id: catalog-inv
+            title: Catalog & Stock
+            items: [SKU availability, soft holds, warehouse split]
+            pills: [CQRS, Redis]
+            meta: TTL 15m seat/cart hold
+          - id: order-engine
+            title: Order State Machine
+            badge: CORE
+            tone: accent
+            items: [state transitions, split shipments, refund DAG]
+            pills: [Postgres, Optimistic]
+            meta: Single-owner row lock
+      - id: funds-domain
+        title: Funds Domain
+        badge: LEDGER
+        modules:
+          - id: psp-orchestrator
+            title: Payment Router
+            tone: ok
+            items: [Stripe/Adyen switch, 3DS capture, retry]
+            pills: [ISO-8583, TLS]
+            meta: Auto-failover @ > 2% err
+          - id: double-entry-ledger
+            title: Double-Entry Ledger
+            badge: $0.00
+            tone: accent
+            items: [FIFO credit lots, settlement lock, clawbacks]
+            pills: [Append-Only, Audit]
+            meta: Sum(Debit) == Sum(Credit)
+      - id: growth-domain
+        title: Growth & Payout
+        badge: ATTRIB
+        modules:
+          - id: entitlement-wallet
+            title: Entitlements & Credits
+            items: [gift grant, promo burn, partial clawback]
+            pills: [FIFO, Idempotent]
+            meta: 4-ledger strict separation
+          - id: commission-settle
+            title: Affiliate Settlement
+            items: [hold window, chargeback claw, tax export]
+            pills: [T+14 Hold, ACH]
+            meta: Blocks unsettle payout
+  - id: fact-fabric
+    title: Authoritative Facts & Async Event Fabric
+    subtitle: Append-only source of truth and guaranteed at-least-once event propagation
+    badge: STORAGE
+    flowLabel: OpenTelemetry traces + reconciliation heartbeats
+    modules:
+      - id: sku-master
+        title: Item Master Catalog
+        items: [canonical SKU IDs, variants, lifecycle states]
+        pills: [Schema-v4]
+        meta: Read-only downstreams
+      - id: stock-journal
+        title: Inventory Move Log
+        items: [append-only deltas, bin moves, cycle count]
+        pills: [Sharded, WAL]
+        meta: Reconciliation every 5m
+      - id: order-events
+        title: Order Event Store
+        tone: info
+        items: [immutable transitions, schema registry, replay]
+        pills: [Proto, Kafka]
+        meta: 7-year cold S3 archive
+      - id: outbox-relay
+        title: Transactional Outbox
+        items: [CDC publisher, dead-letter queue, backoff]
+        pills: [Debezium, DLQ]
+        meta: Zero dual-write drift
+  - id: runtime-sre
+    title: Cloud-Native Runtime & SRE Foundations
+    subtitle: Shared multi-region compute, key management, and automated reconciliation gates
+    badge: INFRA
+    modules:
+      - id: tenant-iso
+        title: Tenant & KMS Boundary
+        items: [per-country encryption keys, VPC peering, IAM]
+        pills: [KMS, SPIFFE]
+        meta: Zero cross-tenant key reuse
+      - id: multi-region
+        title: Multi-Region Compute
+        items: [active-active pods, health probes, blue-green]
+        pills: [K8s, Envoy]
+        meta: RPO < 5s · RTO < 60s
+      - id: slo-recon
+        title: Daily Reconciliation Bot
+        tone: ok
+        items: [PSP vs ledger diff, stale hold sweep, PagerDuty]
+        pills: [OTel, Prometheus]
+        meta: Blocks deploy on > $0 diff
+rightRail:
+  id: platform-governance
+  title: Governance Bounds
+  subtitle: Pre-merge & runtime safety
+  sections:
+    - title: PRE-MERGE CI GATES
+      items:
+        - Contract diff & schema check
+        - Cross-domain write lint
+        - Promo margin floor sim
+    - title: RUNTIME GUARDRAILS
+      items:
+        - Strict market isolation
+        - Circuit breaker on PSP > 2%
+        - Read-only settlement lock
+bottomBar:
+  label: ARCHITECTURAL INVARIANTS & RELIABILITY PILLARS
+  invariant: Local markets may customize presentation and eligibility policies at the control plane, and they must never fork order state machines, cross-write another domain's ledger, or disburse commissions before settlement.
+  pillars:
+    - title: 1. Strict Domain Ownership
+      detail: Only Orders writes order states; only Ledger posts balance mutations.
+    - title: 2. Integer-Cent Double Entry
+      detail: Every credit grant, burn, and partial clawback sums strictly to $0.00.
+    - title: 3. Transactional Outbox Only
+      detail: State commit and event emission share one ACID transaction—zero dual writes.
+    - title: 4. Bounded Blast Radius
+      detail: Pre-merge config lint catches multi-market or high-margin mutations before rollout.

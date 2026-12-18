@@ -27,7 +27,7 @@ Compile options:
   --mobile                 Compile 375px vertical mobile reflow layout
   --responsive             Write both desktop .svg and .mobile.svg when -o is given
   --theme <name>           Override theme (${VALID_THEMES.join(' | ')})
-  --width <px>             Desktop canvas width (default: 1080)
+  --width <px>             Desktop canvas width (default: 1080 standard, 1440 poster)
   --mermaid <file>         Also write canonical Mermaid flowchart TB output
   --parity <sibling.yaml>  Assert bilingual structural parity with sibling spec
   --lint                   Run visual SVG linter after compilation

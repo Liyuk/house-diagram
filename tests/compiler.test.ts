@@ -5,6 +5,7 @@ import {
   VALID_THEMES,
   compileHouseToMermaid,
   compileHouseToSvg,
+  getBuiltinExample,
   lintSvg,
   parseHouseSpec,
 } from '../src/index.ts';
@@ -95,7 +96,7 @@ bottomBar:
 });
 
 test('aligns sibling module card dividers, centers 1-line titles, clips roof accent bar, and preserves >= 14px bottomBar padding', () => {
-  const commerce = parseHouseSpec(BUILTIN_EXAMPLES[0]!.yaml).spec!;
+  const commerce = parseHouseSpec(getBuiltinExample('multi-domain-commerce')!.yaml).spec!;
   const { svg, layout } = compileHouseToSvg(commerce, { mode: 'desktop' });
 
   // Roof accent bar uses a matching clipPath defined in <defs>
@@ -185,4 +186,62 @@ bottomBar:
   assert.ok(svg.includes('font-family="system-ui,'));
   const report = lintSvg(svg, { viewport: 'desktop', strict: true, spec: customSpec });
   assert.equal(report.ok, true, `Portable SVG failed lint: ${JSON.stringify(report.diagnostics)}`);
+});
+
+test('compiles v2.0.0 1440px posters with groups, pills, meta, flowConnectors, all 5 themes, and Mermaid subgraphs', () => {
+  for (const exId of ['global-commerce-os', 'production-ai-agent-platform'] as const) {
+    const ex = getBuiltinExample(exId)!;
+    for (const src of [ex.yaml, ex.zhYaml]) {
+      const parsed = parseHouseSpec(src);
+      assert.ok(parsed.spec);
+      const { svg, layout } = compileHouseToSvg(parsed.spec, { mode: 'desktop' });
+      assert.equal(layout.density, 'poster');
+      assert.equal(layout.width, 1440);
+      assert.ok(svg.includes('viewBox="0 0 1440 '));
+      assert.ok(svg.includes('data-house-role="roof-metric"'));
+      assert.ok(svg.includes('data-house-role="group"'));
+      assert.ok(svg.includes('data-house-role="module-pill"'));
+      assert.ok(svg.includes('data-house-role="module-meta"'));
+      assert.ok(svg.includes('data-house-role="rail-section"'));
+      assert.ok(svg.includes('data-house-role="flow-connector"'));
+      assert.ok(svg.includes('data-house-role="invariant-pillar"'));
+
+      // Verify split-stem flowConnectors stay strictly between adjacent layers without touching card borders
+      assert.equal(layout.flowConnectors.length, layout.layers.length - 1);
+      layout.flowConnectors.forEach((conn, idx) => {
+        const upper = layout.layers[idx]!;
+        const lower = layout.layers[idx + 1]!;
+        assert.ok(conn.startY >= upper.y + upper.height);
+        assert.ok(conn.endY <= lower.y);
+        if (conn.pill) {
+          assert.ok(conn.pill.box.y > conn.startY);
+          assert.ok(conn.pill.box.y + conn.pill.box.height < conn.endY);
+        }
+      });
+    }
+  }
+
+  // All 5 themes pass strict WCAG + visual lint on desktop 1440px and mobile 375px for global-commerce-os
+  const posterSpec = parseHouseSpec(getBuiltinExample('global-commerce-os')!.yaml).spec!;
+  for (const theme of VALID_THEMES) {
+    const themed = { ...posterSpec, theme };
+    for (const mode of ['desktop', 'mobile'] as const) {
+      const { svg } = compileHouseToSvg(themed, { mode });
+      const report = lintSvg(svg, {
+        viewport: mode === 'desktop' ? 'desktop' : 'all',
+        strict: true,
+        spec: themed,
+      });
+      assert.equal(
+        report.ok,
+        true,
+        `Poster theme "${theme}" (${mode}) failed strict lint: ${JSON.stringify(report.diagnostics)}`,
+      );
+    }
+  }
+
+  // Mermaid emitter emits nested G_<id> group subgraphs and labeled flow edges
+  const mmd = compileHouseToMermaid(posterSpec);
+  assert.ok(mmd.includes('subgraph G_'));
+  assert.ok(mmd.includes('-->|"'));
 });
